@@ -1,51 +1,120 @@
-"""Eval replay.
+"""Replay the eval policy on real trading days."""
+import json
+from dataclasses import dataclass
+import pandas as pd
+import numpy as np
+import math 
 
-TODO: replay the eval policy on real sessions, one attempt starting on every session.
-"""
+from pfa.bracket import resolve
 
+from .data import ROOT
 
+TICK = 0.25  # example tick value, adjust as needed
+
+@dataclass
 class EvalRules:
-    # TODO: target, max loss, lock level, locked floor, daily loss limit, consistency
-    # TODO: from_json(rules, addon) -> read rules/lucid_flex_25k.json
-    pass
+    """The eval's rules, in dollars measured from the starting balance."""
+    target: float              # profit needed to pass
+    max_loss: float            # how far the floor trails below the peak
+    lock_peak: float           # peak at which the floor stops moving
+    locked_floor: float        # where the floor stays after that
+    daily_loss_limit: float
+    consistency: float         # biggest day allowed, as a share of total profit
 
 
-class Policy:
-    # TODO: risk per trade, daily win target (net of fees), dollars per point, tick, same-bar reading
-    pass
+def load_rules(addon=True, path=ROOT / "Configs" / "lucid_flex_25k.json"):
+    """Read the plan's JSON. addon=True uses the paid 50% consistency option."""
+    e = json.loads(path.read_text())["eval"]
+    return EvalRules(
+        target=e["profit_target"],
+        max_loss=e["max_loss"],
+        lock_peak=e["lock_when_peak_reaches"],
+        locked_floor=e["locked_floor"],
+        daily_loss_limit=e["daily_loss_limit"],
+        consistency=e["consistency_with_addon"] if addon else e["consistency"],
+    )
 
 
-class Costs:
-    # TODO: fee per contract, slippage ticks on stops, tick value
-    # TODO: of(outcome) -> dollar cost of one trade
-    pass
+def floor_at(peak, rules):
+    if peak < rules.lock_peak:
+        return peak - rules.max_loss
+    return rules.locked_floor
+
+def next_order(balance, peak, best_day, rules):
+    """Determine the next order size based on current balance, peak, best day, and rules."""
+    room = balance - floor_at(peak, rules)
+    risk = min(rules.daily_loss_limit, room)
+
+    daily_win = rules.target * rules.consistency # eval should always target max allowable daily win for max efficiency
+    pass_line = max(rules.target, best_day / rules.consistency)
+    target = min(daily_win, pass_line - balance)
+    return risk, target
+    
 
 
-def run_attempt(sessions, k, signals, rules, policy, costs, max_days, attempt_id):
-    # TODO: start an eval on session k and trade at most once a day:
-    #       risk   = min(risk per trade, room above the floor)
-    #       target = min(daily win, distance to the pass line), grossed up for fees
-    #       pass line = max(profit target, best day / consistency)
-    # TODO: update balance, end-of-day peak, floor (trail until the lock, then fixed), best day
-    # TODO: stop at pass, fail, timeout (max_days) or end of data (censored)
-    raise NotImplementedError
+def run_attempt(days, start, direction, rules, dollars_per_point=20, fee=4, slip_ticks=1):
+    """One eval beginning on days[start], entering at 09:30 every day. Returns (status, days traded)."""
+    balance = peak = best_day = 0.0
+    traded = 0
+    for day in days[start:]:
+        risk, target = next_order(balance, peak, best_day, rules)
+
+        # dollars -> points, rounded to prices you can place: stop down, target up
+        stop_pts = max(TICK, math.floor(risk / dollars_per_point / TICK) * TICK)
+        target_pts = max(TICK, math.ceil((target + fee) / dollars_per_point / TICK) * TICK)
+        fill = resolve(day, 0, direction, stop_pts, target_pts)
+
+        pnl = fill.points * dollars_per_point - fee
+        if fill.outcome == "stop":
+            pnl -= slip_ticks * TICK * dollars_per_point
+        traded += 1
+
+        balance += pnl
+        best_day = max(best_day, pnl)
+        if balance <= floor_at(peak, rules):
+            return "fail", traded
+        peak = max(peak, balance)
+        if balance >= rules.target and best_day / rules.consistency <= balance:
+            return "pass", traded
+    return "unfinished", traded
 
 
-def replay(sessions, signals, rules, policy, costs, max_days=60):
-    # TODO: run_attempt from every session; return attempts and trades as DataFrames
-    raise NotImplementedError
+def replay(days, direction, rules, **settings):
+    """Start one eval on every day. Returns a table with one row per attempt."""
+    rows = []
+    for i, day in enumerate(days):
+        status, traded = run_attempt(days, i, direction, rules, **settings)
+        rows.append({"start": day.day, "status": status, "days": traded})
+    return pd.DataFrame(rows)
 
 
 def pass_rate(attempts):
-    # TODO: passes / resolved attempts (pass, fail, timeout)
-    raise NotImplementedError
+    """Passes as a share of finished attempts."""
+    finished = attempts[attempts["status"] != "unfinished"]
+    return (finished["status"] == "pass").mean()
 
 
 def monthly(attempts):
-    # TODO: passes and resolved attempts per start month, for the bootstrap
-    raise NotImplementedError
+    """Passes and finished attempts for each start month."""
+    finished = attempts[attempts["status"] != "unfinished"]
+    month = finished["start"].dt.to_period("M")
+    passed = finished["status"] == "pass"
+    return pd.DataFrame({"passes": passed.groupby(month).sum(), "n": passed.groupby(month).size()})
 
 
 def block_bootstrap(months_a, months_b=None, n=2000, seed=0):
-    # TODO: 95% interval for a pass rate (or the difference a - b), resampling whole months
-    raise NotImplementedError
+    """95% interval for a pass rate, or for the difference a - b, resampling whole months."""
+    rng = np.random.default_rng(seed)
+    a = months_a.to_numpy()
+    b = None if months_b is None else months_b.loc[months_a.index].to_numpy()
+    results = []
+    for _ in range(n):
+        pick = rng.integers(0, len(a), len(a))
+        passes, total = a[pick].sum(axis=0)
+        rate = passes / total
+        if b is not None:
+            passes, total = b[pick].sum(axis=0)
+            rate -= passes / total
+        results.append(rate)
+    low, high = np.percentile(results, [2.5, 97.5])
+    return low, high

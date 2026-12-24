@@ -4,7 +4,7 @@
   "plan": "LucidFlex",
   "size": 25000,
   "checked": "2026-12-23",
-  "price": {"list": 76.00, "with_code": 54.2, "consistency_50_addon": 5},
+  "price": {"list": 76.00, "with_code": 54.2, "consistency_50_addon": "50%"},
   "eval": {
     "profit_target": 1250,
     "max_loss": 1000,
