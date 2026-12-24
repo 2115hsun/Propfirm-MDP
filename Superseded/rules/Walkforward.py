@@ -28,7 +28,7 @@ import pandas as pd
 
 from Backtest import backtest_entries, ledger_for_rr, measured_winrate
 from Analysis import risk_geometry_3d, oos_check
-from MultiEval import multi_account_replay
+from Superseded.rules.MultiEval import multi_account_replay
 
 
 # ---------------------------------------------------------------------------

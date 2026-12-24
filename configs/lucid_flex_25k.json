@@ -1,24 +1,51 @@
 {
-  "_todo": "Fill in from Lucid's current pages, with a source and date for each value.",
-  "id": null,
-  "firm": null,
-  "plan": null,
-  "size": null,
-  "checked": null,
-  "price": {"list": null, "with_code": null, "consistency_50_addon": null},
+  "id": "lucid-flex-25k",
+  "firm": "Lucid Trading",
+  "plan": "LucidFlex",
+  "size": 25000,
+  "checked": "2026-12-23",
+  "price": {"list": 76.00, "with_code": 54.2, "consistency_50_addon": 5},
   "eval": {
-    "profit_target": null, "max_loss": null, "trailing": null,
-    "lock_when_peak_reaches": null, "locked_floor": null, "daily_loss_limit": null,
-    "consistency": null, "consistency_with_addon": null,
-    "max_contracts": {"mini": null, "micro": null}
+    "profit_target": 1250,
+    "max_loss": 1000,
+    "trailing": "end_of_day",
+    "lock_when_peak_reaches": 1100,
+    "locked_floor": 100,
+    "daily_loss_limit": 600,
+    "consistency": 0.40,
+    "consistency_with_addon": 0.50,
+    "max_contracts": {"mini": 2, "micro": 20}
   },
   "funded": {
-    "max_loss": null, "trailing": null, "lock_when_peak_reaches": null, "lock_on_first_payout": null,
-    "locked_floor": null, "daily_loss_limit": null, "consistency": null,
-    "qualifying_days": null, "qualifying_day_min": null,
-    "payout_min": null, "payout_max": null, "payout_share_of_profit": null,
-    "split": null, "payouts_before_live": null, "scaling": []
+    "max_loss": 1000,
+    "trailing": "end_of_day",
+    "lock_when_peak_reaches": 1100,
+    "lock_on_first_payout": true,
+    "locked_floor": 100,
+    "daily_loss_limit": 600,
+    "consistency": null,
+    "qualifying_days": 5,
+    "qualifying_day_min": 100,
+    "payout_min": 500,
+    "payout_max": 1000,
+    "payout_share_of_profit": 0.5,
+    "split": 0.90,
+    "payouts_before_live": 5,
+    "scaling": [
+      {"profit_from": 0, "mini": 1, "micro": 10},
+      {"profit_from": 1000, "mini": 2, "micro": 20}
+    ]
   },
-  "policy": {"automation": null, "hedging": null, "max_funded_accounts": null, "max_total_accounts": null},
-  "sources": {}
+  "policy": {
+    "automation": "allowed",
+    "hedging": "prohibited",
+    "max_funded_accounts": 5,
+    "max_total_accounts": 10
+  },
+  "sources": {
+    "consistency": "support.lucidtrading.com/en/articles/12945805",
+    "drawdown_and_lock": "bestprops.com/lucidflex-rules-payouts",
+    "payouts": "quantvps.com/blog/lucid-trading-prop-firm-payout-rules",
+    "contracts": "copilink.com/prop-firms/lucid-trading"
+  }
 }
