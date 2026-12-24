@@ -1,4 +1,7 @@
-Rules/data/
+Rules/data/*
+!Rules/data/Parquet Converter.ipynb
+Superseded/data/
+results/
 *.csv.zst
 __pycache__/
 *.pyc
