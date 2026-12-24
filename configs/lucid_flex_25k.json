@@ -1,0 +1,24 @@
+{
+  "_todo": "Fill in from Lucid's current pages, with a source and date for each value.",
+  "id": null,
+  "firm": null,
+  "plan": null,
+  "size": null,
+  "checked": null,
+  "price": {"list": null, "with_code": null, "consistency_50_addon": null},
+  "eval": {
+    "profit_target": null, "max_loss": null, "trailing": null,
+    "lock_when_peak_reaches": null, "locked_floor": null, "daily_loss_limit": null,
+    "consistency": null, "consistency_with_addon": null,
+    "max_contracts": {"mini": null, "micro": null}
+  },
+  "funded": {
+    "max_loss": null, "trailing": null, "lock_when_peak_reaches": null, "lock_on_first_payout": null,
+    "locked_floor": null, "daily_loss_limit": null, "consistency": null,
+    "qualifying_days": null, "qualifying_day_min": null,
+    "payout_min": null, "payout_max": null, "payout_share_of_profit": null,
+    "split": null, "payouts_before_live": null, "scaling": []
+  },
+  "policy": {"automation": null, "hedging": null, "max_funded_accounts": null, "max_total_accounts": null},
+  "sources": {}
+}

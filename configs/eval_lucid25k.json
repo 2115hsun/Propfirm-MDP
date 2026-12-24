@@ -1,0 +1,13 @@
+{
+  "_todo": "Fill in the run settings.",
+  "name": null,
+  "rules": null,
+  "consistency_addon": null,
+  "data": {"folder": null, "file": null, "start": null, "end": null},
+  "session": {"start": null, "flat_by": null},
+  "policy": {"risk_usd": null, "daily_win_usd": null, "dollars_per_point": null, "contracts": null, "tick": null},
+  "costs": {"fee_per_contract_rt": null, "slippage_ticks_on_stop": null, "tick_value": null},
+  "entries": {"sources": [], "placebo_seeds": null, "strategy": {"module": null, "window": [], "params": {}}},
+  "replay": {"max_days": null, "bootstrap": null, "same_bar": []},
+  "economics": {"funded_value_usd": null}
+}

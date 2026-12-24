@@ -1,0 +1,234 @@
+{
+  "run_id": "20261223-175704",
+  "plan": "lucid-flex-25k",
+  "consistency_addon": true,
+  "rules": {
+    "target": 1250,
+    "max_loss": 1000,
+    "lock_peak": 1100,
+    "locked_floor": 100,
+    "dll": 600,
+    "consistency": 0.5
+  },
+  "policy": {
+    "risk_usd": 600,
+    "daily_win_usd": 625,
+    "dollars_per_point": 20,
+    "contracts": "1 NQ",
+    "tick": 0.25
+  },
+  "costs": {
+    "fee_per_contract_rt": 4.5,
+    "slippage_ticks_on_stop": 1,
+    "tick_value": 5.0,
+    "contracts": 1,
+    "per_trade_in_theory": 9.5
+  },
+  "price": 59.2,
+  "funded_value": 520.75,
+  "theory_zero_edge": {
+    "pass_rate": 0.3635,
+    "expected_trading_days": 3.02,
+    "ev_per_eval": 130.1
+  },
+  "sources": [
+    {
+      "source": "strategy",
+      "same_bar": "stop",
+      "attempts": 1258,
+      "passes": 455,
+      "pass_rate": 0.3617,
+      "timeouts": 0,
+      "median_trading_days_to_pass": 2.0,
+      "median_sessions_to_pass": 2.0,
+      "ci95": [
+        0.3135,
+        0.4102
+      ],
+      "ev_per_eval": 129.16
+    },
+    {
+      "source": "placebo",
+      "same_bar": "stop",
+      "attempts": 25146,
+      "passes": 8987,
+      "pass_rate": 0.3574,
+      "timeouts": 0,
+      "median_trading_days_to_pass": 2.0,
+      "median_sessions_to_pass": 2.0,
+      "pass_rate_by_seed": [
+        0.3744,
+        0.3583,
+        0.3663,
+        0.3776,
+        0.2965,
+        0.3795,
+        0.3458,
+        0.349,
+        0.3402,
+        0.3033,
+        0.3325,
+        0.3736,
+        0.3498,
+        0.3842,
+        0.3254,
+        0.3696,
+        0.372,
+        0.3752,
+        0.372,
+        0.4025
+      ],
+      "ci95": [
+        0.3441,
+        0.371
+      ],
+      "ev_per_eval": 126.92
+    },
+    {
+      "source": "open",
+      "same_bar": "stop",
+      "attempts": 25143,
+      "passes": 9039,
+      "pass_rate": 0.3595,
+      "timeouts": 0,
+      "median_trading_days_to_pass": 2.0,
+      "median_sessions_to_pass": 2.0,
+      "pass_rate_by_seed": [
+        0.3545,
+        0.3537,
+        0.4078,
+        0.3704,
+        0.3537,
+        0.3623,
+        0.3537,
+        0.3696,
+        0.3601,
+        0.3381,
+        0.3615,
+        0.3331,
+        0.3349,
+        0.4089,
+        0.3696,
+        0.3577,
+        0.3169,
+        0.3511,
+        0.403,
+        0.3291
+      ],
+      "ci95": [
+        0.3475,
+        0.3718
+      ],
+      "ev_per_eval": 128.01
+    },
+    {
+      "source": "strategy",
+      "same_bar": "target",
+      "attempts": 1258,
+      "passes": 464,
+      "pass_rate": 0.3688,
+      "timeouts": 0,
+      "median_trading_days_to_pass": 2.0,
+      "median_sessions_to_pass": 2.0,
+      "ci95": [
+        0.3219,
+        0.4169
+      ],
+      "ev_per_eval": 132.85
+    },
+    {
+      "source": "placebo",
+      "same_bar": "target",
+      "attempts": 25146,
+      "passes": 9148,
+      "pass_rate": 0.3638,
+      "timeouts": 0,
+      "median_trading_days_to_pass": 2.0,
+      "median_sessions_to_pass": 2.0,
+      "pass_rate_by_seed": [
+        0.3847,
+        0.3615,
+        0.3687,
+        0.3808,
+        0.3068,
+        0.3866,
+        0.349,
+        0.3625,
+        0.345,
+        0.3073,
+        0.3397,
+        0.376,
+        0.3545,
+        0.3874,
+        0.3286,
+        0.376,
+        0.376,
+        0.3935,
+        0.3847,
+        0.4065
+      ],
+      "ci95": [
+        0.3511,
+        0.377
+      ],
+      "ev_per_eval": 130.25
+    },
+    {
+      "source": "open",
+      "same_bar": "target",
+      "attempts": 25141,
+      "passes": 9510,
+      "pass_rate": 0.3783,
+      "timeouts": 0,
+      "median_trading_days_to_pass": 2.0,
+      "median_sessions_to_pass": 2.0,
+      "pass_rate_by_seed": [
+        0.3704,
+        0.3824,
+        0.4237,
+        0.3863,
+        0.3808,
+        0.3838,
+        0.3784,
+        0.3975,
+        0.3784,
+        0.3596,
+        0.3821,
+        0.3474,
+        0.3429,
+        0.4216,
+        0.3871,
+        0.3736,
+        0.3336,
+        0.3686,
+        0.4213,
+        0.3458
+      ],
+      "ci95": [
+        0.364,
+        0.3937
+      ],
+      "ev_per_eval": 137.8
+    }
+  ],
+  "strategy_vs_placebo": [
+    {
+      "same_bar": "stop",
+      "strategy_minus_placebo": 0.0043,
+      "ci95": [
+        -0.0444,
+        0.052
+      ],
+      "significant": false
+    },
+    {
+      "same_bar": "target",
+      "strategy_minus_placebo": 0.005,
+      "ci95": [
+        -0.0437,
+        0.0539
+      ],
+      "significant": false
+    }
+  ]
+}
