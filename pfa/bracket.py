@@ -36,7 +36,7 @@ def resolve(day, i, direction, stop_pts, target_pts, same_bar="stop"):
             outcome="open",
             points=direction * (day.close[-1] - entry),
             same_bar=False,
-            bars_held=0
+            bars_held=len(high)
         )
     
     # Both in the same bar -> read as `same_bar` ("stop" = conservative, "target" = optimistic)
@@ -46,14 +46,14 @@ def resolve(day, i, direction, stop_pts, target_pts, same_bar="stop"):
                 outcome="stop",
                 points=-stop_pts,
                 same_bar=True,
-                bars_held=0
+                bars_held=min(hit_target, hit_stop) + 1
             )
         elif same_bar == "target":
             return Fill(
                 outcome="target",
                 points=target_pts,
                 same_bar=True,
-                bars_held=0
+                bars_held=min(hit_target, hit_stop) + 1
             )
 
     # Otherwise, which one happened first determines the outcome
@@ -62,13 +62,13 @@ def resolve(day, i, direction, stop_pts, target_pts, same_bar="stop"):
             outcome="target",
             points=target_pts,
             same_bar=False,
-            bars_held=0
+            bars_held=min(hit_target, hit_stop) + 1
         )
     else:
         return Fill(
             outcome="stop",
             points=-stop_pts,
             same_bar=False,
-            bars_held=0
+            bars_held=min(hit_target, hit_stop) + 1
         )
 

@@ -1,0 +1,176 @@
+"""Five accounts, one trade each per day, never two trades open at once.
+
+    python -m pfa.stack
+
+Trade 1 goes to the first account in line. When it closes, the source is asked for the next
+trade, which goes to the next account, until all five have traded or it is 11:15. Accounts
+that missed out go first the next day. Because trades never overlap, two accounts can never
+be long and short together, which Lucid bans as hedging.
+"""
+import json
+import math
+from collections import deque
+from dataclasses import dataclass
+
+import pandas as pd
+
+from .bracket import resolve
+from .data import ROOT, load_bars, sessions
+from .entries import LAST_ENTRY, CoinFlip, DualKernel, measure_edge
+from .eval_replay import (TICK, block_bootstrap, floor_at, load_rules, monthly,
+                          next_order, pass_rate)
+from .funded import FundedPlan, contract_size, floor_of, load_funded_rules, trade_cost
+from .mdp import pass_probability
+
+DAY_COST = 25            # about what one slot earns per day with no edge
+
+
+@dataclass
+class Account:
+    start: pd.Timestamp = None
+    funded: bool = False
+    balance: float = 0.0
+    peak: float = 0.0
+    best_day: float = 0.0
+    good_days: int = 0
+    paid: int = 0            # payouts taken
+    cash: float = 0.0        # your share of them
+    days: int = 0
+
+
+def place(day, minute, direction, risk, target, dollars_per_point, fee, slip_ticks=1):
+    """Send one bracket order. Returns the trade as a dict."""
+    stop_pts = max(TICK, math.floor(risk / dollars_per_point / TICK) * TICK)
+    target_pts = max(TICK, math.ceil((target + fee) / dollars_per_point / TICK) * TICK)
+    fill = resolve(day, minute, direction, stop_pts, target_pts)
+    pnl = fill.points * dollars_per_point - fee
+    if fill.outcome == "stop":
+        pnl -= slip_ticks * TICK * dollars_per_point
+    return dict(day=day.day, minute=minute, direction=direction, stop_pts=stop_pts,
+                target_pts=target_pts, outcome=fill.outcome, points=fill.points,
+                pnl=pnl, closed=minute + fill.bars_held)
+
+
+def trade_eval(acct, day, minute, direction, rules, dollars_per_point=20, fee=4):
+    """One day in an eval. Returns the trade and "pass", "fail" or None (still open)."""
+    risk, target = next_order(acct.balance, acct.peak, acct.best_day, rules)
+    trade = place(day, minute, direction, risk, target, dollars_per_point, fee)
+    acct.balance += trade["pnl"]
+    acct.best_day = max(acct.best_day, trade["pnl"])
+    acct.days += 1
+    if acct.balance <= floor_at(acct.peak, rules):
+        return trade, "fail"
+    acct.peak = max(acct.peak, acct.balance)
+    if acct.balance >= rules.target and acct.best_day / rules.consistency <= acct.balance:
+        return trade, "pass"
+    return trade, None
+
+
+def trade_funded(acct, day, minute, direction, plan):
+    """One day in a funded account, payout request first. Returns the trade and "closed" or None."""
+    rules = plan.rules
+    risk, target, ask = plan.order(acct.balance, acct.peak, acct.good_days, acct.paid)
+    if ask:
+        acct.cash += rules.split * ask
+        acct.balance -= ask
+        acct.paid += 1
+        acct.good_days = 0
+        acct.peak = max(acct.peak, rules.lock_peak)      # the first payout locks the floor
+        if acct.paid == rules.payouts:
+            return None, "closed"
+        risk, target, _ = plan.order(acct.balance, acct.peak, acct.good_days, acct.paid)
+
+    dollars_per_point = float(contract_size(risk))
+    trade = place(day, minute, direction, risk, target, dollars_per_point,
+                  float(trade_cost(dollars_per_point)[0]))
+    acct.balance += trade["pnl"]
+    acct.good_days += trade["pnl"] >= rules.good_day_min
+    acct.days += 1
+    if acct.balance <= floor_of(acct.peak, rules):
+        return trade, "closed"
+    acct.peak = max(acct.peak, acct.balance)
+    return trade, None
+
+
+def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY):
+    """Trade the stack through every day. Returns (trades, evals, funded) tables.
+
+    A finished eval is replaced by a new one the next day. With a funded plan, an eval that
+    passes becomes a funded account in the same slot. Without one, only evals are traded.
+    """
+    line = deque(Account() for _ in range(accounts))
+    trades, evals, funded = [], [], []
+
+    for day in days:
+        minute, traded = 0, 0
+        for slot in range(accounts):
+            entry = source.next_entry(day, minute)
+            if entry is None or entry[0] > last_entry:
+                break
+            acct = line[slot]
+            acct.start = acct.start or day.day
+            if acct.funded:
+                trade, status = trade_funded(acct, day, *entry, plan)
+            else:
+                trade, status = trade_eval(acct, day, *entry, rules)
+            traded += 1
+
+            if trade:
+                trades.append(trade | {"funded": acct.funded})
+                minute = trade["closed"]
+            if status:
+                row = {"start": acct.start, "status": status, "days": acct.days}
+                if acct.funded:
+                    funded.append(row | {"payouts": acct.paid, "cash": acct.cash})
+                else:
+                    evals.append(row)
+                line[slot] = Account(funded=(status == "pass" and plan is not None))
+        line.rotate(-traded)
+
+    return pd.DataFrame(trades), pd.DataFrame(evals), pd.DataFrame(funded)
+
+
+def report(name, days, sources, rules, funded_rules, price):
+    """Replay each source, then put its measured edge through the eval odds and funded solver."""
+    runs = [run_stack(days, source, rules) for source in sources]
+    trades = pd.concat([r[0] for r in runs])
+    evals = pd.concat([r[1] for r in runs])
+    edge, error = measure_edge(trades)
+    low, high = block_bootstrap(monthly(evals))
+    print(f"\n{name}")
+    print(f"  trades per day          {len(trades) / len(days) / len(sources):.2f}")
+    print(f"  edge per trade          {edge:+.2%}  (95% range {edge - 1.96 * error:+.2%} to {edge + 1.96 * error:+.2%})")
+    print(f"  pass rate, real days    {pass_rate(evals):.1%}  (95% range {low:.1%} to {high:.1%}, {len(evals):,} evals)")
+
+    for label, e in (("no edge", 0.0), ("measured edge", edge)):
+        chance, eval_days = pass_probability(rules, edge=e)
+        f = FundedPlan(funded_rules, edge=e, day_cost=DAY_COST).forecast()
+        profit = chance * f["dollars"] - price
+        print(f"  solver, {label:<15} pass {chance:.1%} | funded ${f['dollars']:.0f}, "
+              f"payout chance {f['any_payout']:.1%} | profit per eval ${profit:.0f}")
+
+    # the whole cycle on real days, always following the no-edge plan
+    plan = FundedPlan(funded_rules, day_cost=DAY_COST)
+    cycles = [run_stack(days, source, rules, plan) for source in sources]
+    n_evals = sum(len(c[1]) for c in cycles) / len(cycles)
+    accts = pd.concat([c[2] for c in cycles])
+    cash = accts["cash"].sum() / len(cycles)
+    print(f"  full cycle, real days   {n_evals:.0f} evals, funded ${accts['cash'].mean():.0f}, "
+          f"payout chance {(accts['payouts'] > 0).mean():.1%} | profit per eval ${cash / n_evals - price:.0f}")
+
+
+def main(seeds=10):
+    path = ROOT / "Configs" / "lucid_flex_25k.json"
+    price = json.loads(path.read_text())["price"]
+    cost = price["with_code"] + price["consistency_50_addon"]
+    rules, funded_rules = load_rules(path=path), load_funded_rules(path)
+
+    bars = load_bars()
+    days = sessions(bars)
+    print(f"{len(days):,} days, {days[0].day.date()} to {days[-1].day.date()}, eval price ${cost:.2f}")
+    report(f"Coin flip ({seeds} runs)", days, [CoinFlip(s) for s in range(seeds)], rules, funded_rules, cost)
+    report("dual_kernel_v2", days, [DualKernel(bars)], rules, funded_rules, cost)
+
+
+if __name__ == "__main__":
+    main()
