@@ -20,7 +20,29 @@ DUAL_KERNEL = dict(
     min_body_pts=0, use_wick=True, use_ext=False, use_er=False, use_cq=False,
     min_gap_bars=2, sess_start="09:30", sess_end="11:15",
 )
+class OpeningCandle:
+    """Trade the direction of the first 10 minutes, one account every 15 minutes."""
 
+    def __init__(self, minutes=10, min_body=0.20, gap=15):
+        self.minutes = minutes
+        self.min_body = min_body
+        self.gap = gap
+
+    def direction(self, day):
+        """+1, -1, or 0 when the candle's body is too small to call."""
+        high = day.high[:self.minutes].max()
+        low = day.low[:self.minutes].min()
+        body = day.close[self.minutes - 1] - day.open[0]
+        if high == low or abs(body) / (high - low) <= self.min_body:
+            return 0
+        return 1 if body > 0 else -1
+
+    def next_entry(self, day, minute):
+        direction = self.direction(day)
+        if direction == 0:
+            return None                      # no trade today
+        late = max(0, minute - self.minutes)
+        return self.minutes + math.ceil(late / self.gap) * self.gap, direction
 
 class CoinFlip:
     """Enter as soon as the last trade closes, long or short at random."""
