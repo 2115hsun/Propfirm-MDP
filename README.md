@@ -1,263 +1,230 @@
-# Prop firm funded accounts as a stochastic control problem
+# Trading prop firm accounts as a stochastic control problem
 
-This project asks how to trade a prop firm funded account to maximize the probability of a payout and, as a secondary question, whether the cycle of buying evaluations and collecting payouts has positive expected value. It models the funded account as a Markov decision process with absorbing barriers, solves it by backward induction on real trade data, and checks the results out of sample.
+> **Draft, December 27, 2026.** The project is being rebuilt around a simpler entry rule and a new funded account model. The evaluation results below are current. The funded results are provisional until the full replay is rerun (see [Status](#status)). The first version of this README is in [`Superseded/README_first_model.md`](Superseded/README_first_model.md).
 
-The trading strategy supplies the trade outcomes and could be replaced by another. The contribution is the method: encoding a firm's rules as states and boundaries, finding the best action in every state, measuring how long it takes, and pricing the full cycle.
+A prop firm sells evaluations: pay a small fee, reach a profit target without breaking the rules, and receive a funded account that pays out real money. This project asks two questions:
 
-## Prop firms
+1. **How should each account be traded?** How much to risk, how far to aim, and when to withdraw, given the rules and the account's position today.
+2. **Is the whole cycle worth the money?** Whether the payouts from funded accounts cover the evaluations bought to get them.
 
-A proprietary trading firm ("prop firm") sells evaluations. A trader pays a fee, roughly \$50 to \$200, to trade a simulated futures account under fixed rules, such as a maximum loss. A trader who reaches the profit target without breaking the rules receives a funded account, trades it under a similar rule set, and keeps about 90% of each withdrawal.
+The entry rule is deliberately simple. Most of the work is in the accounts: the firm's rules are written as states and boundaries, and the best decision is solved for every state.
 
-The levels of a Lucid 25K Flex funded account, measured from the \$25,000 start:
+## The accounts
 
-| Level | Balance | Meaning |
+All figures use the Lucid Trading 25K Flex plan. Dollar amounts are measured from the starting balance.
+
+| Rule | Evaluation | Funded account |
 |---|---|---|
-| +2,100 | \$27,100 | Payout level used in the model: withdraw the \$1,000 cap and keep a full drawdown of cushion |
-| +1,100 | \$26,100 | Peak that locks the floor |
-| +100 | \$25,100 | Floor after the lock |
-| 0 | \$25,000 | Start |
-| −1,000 | \$24,000 | Starting floor, trailing \$1,000 below the highest end-of-day balance |
+| Goal | Reach +\$1,250 | Collect payouts |
+| Maximum loss | \$1,000 below the highest end-of-day balance | Same |
+| Lock | The floor stops at +\$100 once the peak reaches +\$1,100 | Same |
+| Consistency | Best day at most 50% of total profit (paid add-on) | None |
+| Daily loss limit | \$600 in the model, still to be confirmed for this plan | Same |
+| Payout | None | Half the profit, from \$500 to \$1,000, of which the trader keeps 90% |
+| Needed for each payout | None | Five days of at least \$100 |
+| Number of payouts | None | At most five, after which the firm may move the account to live trading |
+| Price | \$59.20, including the add-on | None |
 
-The rules that shape the problem, with the Lucid 25K Flex values:
+Five accounts are traded side by side. Each takes one trade per day, at a different time, and never in opposite directions, which the firm bans as hedging.
 
-| Rule | How it works | Lucid 25K Flex |
-|---|---|---|
-| Trailing drawdown | The account closes if the balance falls a fixed amount below its highest end-of-day balance. The floor rises with the peak and never falls. | \$1,000 |
-| Lock | Once the peak is high enough, the floor stops trailing and freezes. | Locks at \$25,100 once the peak reaches \$26,100 |
-| Intraday breach | Some firms close the account if the balance touches the floor during a trade, even if it recovers by the close. | Assume yes (modeled as breach) |
-| Payout size | A share of profit, capped per withdrawal. | 50% of profit, up to \$1,000 |
-| Profitable days | A minimum number of days above a profit threshold in each payout cycle. | 5 days of at least \$100 |
-| Payout limit | A fixed number of payouts before the account moves to a live brokerage account. | 5 |
-| Consistency | The best day cannot exceed a share of total profit. | 50% in the evaluation, none when funded |
-| Daily loss limit | A cap on one day's loss, which either ends the day or closes the account. | None |
+## How the project fits together
 
-## The problem
-
-Trading with prop firms is a repeating cycle. A trader pays for an evaluation, which may or may not pass. Each pass yields a funded account, which pays out until it breaches, and the cycle starts again. The evaluation behaves like an option: the fee is the most that can be lost, and the funded account is the payoff. Whether the cycle has positive expected value depends on what each funded account costs in fees and time, and on how many payouts it delivers before it breaches.
-
-Within the funded stage, the account sits between two barriers. Below it is a floor that trails the highest balance, so every gain also raises the level that ends the account. Above it is the lock, where the floor freezes, and beyond that the payout. Before every trade, the trader chooses a profit target, measured as a reward-to-risk ratio (RR): an RR of 2 means the trade aims to win twice what it risks. A small target wins often but moves the balance slowly; a large one wins rarely but can clear the lock in one trade. With a small edge, the best choice depends on how much room the account has above the floor and how far it is from the next milestone.
-
-Prop firms are usually discussed as a test of trading skill. This project treats the funded account as a first-passage problem with path-dependent barriers: the state is the balance and the peak, the action is the RR, and the objective is the probability of reaching a payout before the floor. That solution, combined with the evaluation's fee, pass rate and duration, prices the full cycle.
-
-<p align="center">
-  <img src="figures/account_path.png" width="640" alt="One simulated funded account: balance, trailing floor, lock and payout">
-  <br>
-  <sub><b>Figure 1.</b> One simulated Lucid 25K account at &#36;250 per trade, following the model's policy. The floor trails the peak until the lock, then stays fixed. The path was chosen to show each stage and is not a typical outcome.</sub>
-</p>
+```mermaid
+flowchart LR
+    A[1-minute NQ prices] --> B[Entry rule]
+    B --> C[Evaluation]
+    C -->|pass| D[Funded account]
+    C -->|fail| E[Buy another evaluation]
+    D --> F[Payouts]
+    F --> G[Profit per evaluation]
+    E --> G
+```
 
 ## Data
 
-The data are 1-minute open, high, low, close and volume bars for NQ (Nasdaq-100 E-mini futures) from Databento, covering June 2021 to September 2026. Databento provides one row per listed instrument per minute, including individual contract months and calendar spreads, with prices stored as fixed-point integers.
+The data are 1-minute bars for NQ (Nasdaq-100 E-mini futures) from Databento, from June 28, 2021 to December 18, 2026. Each session uses the contract that traded the most volume in the session before it, so the choice never looks ahead. Prices before each roll are shifted by the gap between the two contracts, which removes the jumps. After dropping half days, 1,366 regular sessions remain.
 
-The raw file was converted to a continuous series in three steps. Prices were rescaled to index points and timestamps parsed in UTC. At each minute, only the instrument with the highest traded volume was kept, so the series follows the most liquid contract and rolls to the next contract month when its volume overtakes the expiring one. Rows with a close outside 1,000 to 40,000 points, an open below 1,000, or a non-positive low were removed, which excludes spreads and erroneous prints. This reduced 2,595,575 rows to 1,767,373, with no duplicate timestamps. Timestamps are converted to New York time for analysis. The series is not back-adjusted, so prices step at each roll by the difference between contract months.
+Databento's license does not allow redistribution, so the price data are not in the repository.
 
-## Strategy
+## Entry rule
 
-The trade outcomes come from `dual_kernel_v2`, an intraday rule inspired by trend following. It trades NQ long and short between 9:30 and 11:15 New York time.
+1. Measure the first 10-minute candle, 9:30 to 9:40 New York time.
+2. If its body is more than 20% of its range, trade in its direction. Otherwise skip the day, about one day in five.
+3. Enter the first account at 9:40, then one more every 15 minutes until 10:40, all in the same direction.
+4. Set the stop at 15% of the average daily range over the previous 20 days. Each trade exits at its stop, at its target, or at 15:59.
 
-The rule estimates the short-term trend with two Nadaraya-Watson kernel regressions, which are weighted averages of recent closing prices. The fast one weights the last few bars most heavily; the slow one weights a longer window more evenly. When the fast estimate crosses above the slow one, recent prices are rising faster than the longer trend, and the rule looks for a long entry; a cross in the other direction looks for a short.
+**Position size.** The dollars at risk are fixed and the number of contracts changes with volatility:
 
-Each trade has a fixed 25-point stop, which defines one unit of risk (1R). It exits at the stop, at the chosen target, or after 60 minutes, whichever comes first. Because the entries and stop are fixed, the same 884 trades (January to September 2026) can be scored at every target from 1R to 5R:
+$$\text{micros} = \left\lfloor \frac{\text{risk}}{0.15 \times \text{20-day range} \times \$2} \right\rfloor$$
 
-| RR | 1.0 | 1.25 | 1.5 | 2.0 | 2.5 | 3.0 | 3.5 | 4.0 | 4.5 | 5.0 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Win rate | 52.6% | 47.2% | 42.3% | 33.7% | 29.2% | 25.5% | 22.6% | 20.4% | 18.0% | 15.0% |
-| Mean return (R/trade) | +0.055 | +0.065 | +0.062 | +0.027 | +0.054 | +0.074 | +0.092 | +0.125 | +0.133 | +0.106 |
+On December 10, 2026 the 20-day range was 621 points, so \$600 of risk meant 3 micros and a 100-point stop.
 
-The rule was selected from roughly 25 candidate designs tested on NQ, including mean-reversion, opening-range, VWAP, gap and volatility-breakout rules, and was the only one whose mean return exceeded a zero-edge benchmark at a usable trade frequency. The estimates are therefore subject to selection bias. Because the strategy has not been tested across market regimes, it is treated as a realistic input distribution, with no expectation that its returns persist.
+### Does it beat a coin flip?
 
-Trades that reach neither the stop nor the target close at the time limit with an intermediate result. These time-outs keep the mean return positive at high targets, so the model uses each target's full distribution of outcomes rather than a simple win/loss approximation.
+The comparison uses the same days, times and sizes with a random direction. Each trade risks \$600 to make \$625, after fees and slippage. The coin wins slightly less than half the time because the target is farther than the stop, and a bar that touches both counts as a loss.
 
-## Model
+| Year | Opening candle | Coin flip | Difference |
+|---|---|---|---|
+| 2021 (from July) | 45.5% | 48.4% | −2.9 |
+| 2022 | 52.9% | 49.0% | +3.9 |
+| 2023 | 51.6% | 48.5% | +3.1 |
+| 2024 | 50.8% | 48.9% | +1.9 |
+| 2025 | 52.3% | 47.8% | +4.6 |
+| 2026 | 51.9% | 48.9% | +3.0 |
+| **All** | **51.4%** | **48.6%** | **+2.8** (95% range +1.1 to +4.5) |
 
-### Markov decision process
+The edge is small: about three extra wins per 100 trades. No single year proves it, and quarters with no edge are normal.
 
-A Markov decision process (MDP) is a tuple $(S, A, P, R, \gamma)$: states, actions, a transition kernel $P(s' \mid s, a)$ giving the probability of moving to state $s'$ from $s$ under action $a$, rewards, and a discount factor.
+## Stage 1: the evaluation
 
-A toy version shows the structure. A token sits on states $\{0, 1, 2, 3, 4\}$, where 0 (breach) and 4 (payout) are absorbing. In each interior state the player chooses a tight action (+1 with probability 0.7, −1 with 0.3) or a wide action (+2 with probability 0.4, −1 with 0.6). The funded account has the same shape at a larger scale:
+The evaluation follows a fixed policy rather than an optimized one. Each trade risks the smaller of \$600 and the room above the floor, and targets the smaller of \$625 and what is still needed to pass.
 
-| Part | Funded account |
+Because the policy is fixed, the evaluation is a **Markov chain**. Its pass rate can be calculated exactly from the rules, with no price data: `pfa/mdp.py` spreads the probability across every possible balance until each account has passed or failed. With no edge, the exact pass rate is 37.0%, in about three trades.
+
+Replayed on real days, June 2021 to December 2026:
+
+| Entry rule | Pass rate | 95% range |
+|---|---|---|
+| **Opening candle** | **41.4%** | 38.4% to 44.4% |
+| Random direction, same days and times | 37.2% | 36.6% to 37.8% |
+| Previous strategy (`dual_kernel_v2`) | 37.1% | 35.3% to 39.0% |
+
+- **The replay agrees with the exact calculation.** Random entries pass 37.2% of the time on real prices, against 37.0% in theory.
+- **It is fast enough.** Over the past five years a passing evaluation took about 3.9 trading days on average, counting skipped days.
+- **It held on other markets.** On 2005 to 2020 data for three US indexes, the rule passed 40.0% (Nasdaq-100), 41.3% (S&P 500) and 40.7% (Russell 2000), against 37.0% to 37.3% for a coin flip. The rule was designed on this period, so this is a consistency check and not a clean test.
+
+## Stage 2: the funded account
+
+A funded account has no finish line. Every day there is a decision, and the best one depends on where the account stands. That makes it a **Markov decision process** (MDP).
+
+<p align="center">
+  <img src="figures/funded_mdp.svg" width="860" alt="The funded account as a Markov decision process: state, action, outcome, value and end result">
+  <br>
+  <sub><b>Figure 1.</b> The funded account model. The numbers are the Lucid 25K Flex rules and the model's current settings.</sub>
+</p>
+
+### What it models
+
+| Part | In this project |
 |---|---|
-| States | After the lock: balance $x$. Before the lock: peak $m$ and drawdown $y$ below it. |
-| Actions | RR target for the next trade, 1.0 to 5.0 |
-| Transitions | Empirical trade outcomes at each RR; a landing between grid points is split between its neighbors by distance |
-| Reward | 1 at the payout, 0 at a breach, so a state's value is its probability of being paid |
-| Discount | None ($\gamma = 1$) |
+| **State** | Balance, highest balance (the peak), and good days since the last payout: 3,348 states |
+| **Action** | Trade, choosing one of 135 pairs of risk and target, or withdraw |
+| **Transition** | A win or a loss moves the balance, peak and good days. A withdrawal lowers the balance and restarts the good days |
+| **Reward** | 90% of each withdrawal, less \$25 for each trading day |
+| **End** | The balance reaches the floor, or the firm moves the account to live trading |
 
-### 1) Markov property
+These three numbers are enough because everything that happened before today matters only through them. The peak is needed because it sets the floor, and the good days are needed because they decide when a payout is allowed.
 
-The process is Markov if the next state depends only on the current state and action:
+### Chance of winning a trade
 
-$$\Pr(s_{t+1} \mid s_t, \dots, s_0, a_t) = \Pr(s_{t+1} \mid s_t, a_t).$$
+With no skill, the chance of reaching a target before a stop depends only on their distances. Risking \$600 to make \$2,000 wins 600 / 2,600 = 23% of the time. The strategy adds its edge, and costs are taken off:
 
-Balance alone fails this test before the lock. The floor is $m - D$, where $m = \max_{\tau \le t} x_\tau$ is the running peak and $D$ is the drawdown limit, so two accounts at the same balance can have different floors. Adding the peak restores the property: pre-lock states are $(m, y)$ with $y = m - x$. After the lock the floor is fixed and balance alone suffices. The two stages are solved separately, and the number of payouts taken is tracked in the lifecycle economics.
+$$p = \frac{\text{risk}}{\text{risk} + \text{target}} + \text{edge} \times \min\left(1, \frac{\text{target}}{\text{risk}}\right) - \text{costs}$$
 
-### 2) Bellman equation
+The edge shrinks for small targets because real trades with small targets showed almost none.
 
-The value of a state under a policy $\pi$ is its expected total discounted reward:
+### Value of a state
 
-$$V^\pi(s) = \mathbb{E}\big[R_0 + \gamma R_1 + \gamma^2 R_2 + \cdots\big].$$
+The value $V(s)$ of a state is what the account is worth from there, in dollars, if every later decision is the best one:
 
-Splitting off the first reward, the remainder $\gamma(R_1 + \gamma R_2 + \cdots)$ is $\gamma$ times the value of whichever state $s'$ the first step lands in. Because $s'$ is random, it is averaged over the transition kernel:
+$$V(s) = \max\left\lbrace \max_{\text{risk, target}} \big[\, p\,V(s_{\text{win}}) + (1-p)\,V(s_{\text{loss}}) - 25 \,\big],\ \ \max_{w} \big[\, 0.9\,w + q\,V(s_{\text{after}}) \,\big] \right\rbrace$$
 
-$$V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P\big(s' \mid s, \pi(s)\big)\, V^\pi(s').$$
+The first part is the best trade and the second is the best withdrawal $w$. A closed account is worth zero.
 
-Choosing the best action in each state gives the Bellman optimality equation. Here rewards arrive only at the barriers and $\gamma = 1$, so it reduces to
+**The number of payouts is uncertain.** Five is the most the plan allows, but the firm can move an account to live trading sooner. The model gives each account a chance $q = 0.7$ of continuing after a payout and counts the move to live as worth nothing. The 0.7 is an assumption. Values of 0.5 and 0.9 give nearly the same result.
 
-$$V(s) = \max_{RR} \sum_{s'} P(s' \mid s, RR)\, V(s'), \qquad V = 1 \text{ at the payout}, \quad V = 0 \text{ at a breach}.$$
+### Solving it
 
-The value of a state is the best available average of the values one trade away. It is solved by value iteration: start from zero, apply the equation to every state, and repeat until the values stop changing.
+Each state's value depends on the value of the states after it, so the values cannot be filled in directly. **Value iteration** starts every value at zero, applies the equation to every state, and repeats until nothing changes. On the first pass only the states that can withdraw are worth anything. Each later pass carries that value back by one more day.
 
-### 3) Post-lock stage
+### Example
 
-The two stages are solved in reverse order, because the value of reaching the lock depends on what happens after it. Once a Lucid 25K account locks, the floor is fixed at \$25,100 and the state is the balance $x$ alone. Its value $V(x)$ is the probability of reaching \$27,100 before \$25,100, given by the equation above with $V = 1$ at the payout and $V = 0$ at the floor. The balance is kept on a \$50 grid. At \$250 per trade (5 Micro Nasdaq contracts), an account that has just locked reaches the payout with probability 0.606.
+A new account where every trade wins, using half the measured edge (provisional):
 
-<p align="center">
-  <img src="figures/postlock_value.png" width="560" alt="Post-lock payout probability against balance at &#36;250 per trade">
-  <br>
-  <sub><b>Figure 2.</b> Probability of reaching the payout before the floor after the lock, by balance, at &#36;250 per trade.</sub>
-</p>
-
-### 4) Pre-lock stage
-
-Before the lock, the floor trails the peak, so the state needs two numbers: the peak $m$ and the drawdown below it, $y$. A trade ends in one of four ways: a breach ($y$ reaches \$1,000), a lock (the peak reaches \$1,100), a new peak ($y$ resets to 0), or a new drawdown under the same peak. A trade that locks at balance $x'$ is worth the post-lock value $V_{\text{post}}(x')$, so a lock that overshoots with extra cushion is worth more than one at exactly \$26,100. At \$250 per trade, a fresh funded account reaches its first payout with probability 0.344.
-
-<p align="center">
-  <img src="figures/policy_map.png" width="49%" alt="Best RR target in each pre-lock state at &#36;250 per trade">
-  <img src="figures/value_map.png" width="49%" alt="Probability of a first payout from each pre-lock state at &#36;250 per trade">
-  <br>
-  <sub><b>Figure 3.</b> Pre-lock states at &#36;250 per trade. Left: the best RR target in each state; grey states are near-ties, where the top two targets differ by less than 0.1 percentage points. Right: the probability of a first payout from each state.</sub>
-</p>
-
-### 5) From model to results
-
-The two solves give the probability of a payout from any state. Three more steps turn that into the quantities the dashboard reports.
-
-**Time.** For the chosen policy, the expected number of trades until payout or breach satisfies $T(s) = 1 + \sum_{s'} P(s' \mid s)\, T(s')$, solved exactly as a linear system. At \$250 per trade, a fresh account takes 16.7 trades on average to reach its first payout or breach, and each later payout cycle 15.7.
-
-**Repeat payouts.** After a payout the account returns to the lock level, so each later payout succeeds with the same probability $p = 0.606$. With first-payout probability $q$ and a payout limit $K$, the expected number of payouts per funded account is
-
-$$\text{payouts} = q\,\frac{1 - p^{K}}{1 - p}.$$
-
-**The full cycle.** With evaluation pass rate $p_{\text{pass}}$, each funded account costs $1/p_{\text{pass}}$ evaluation fees plus any activation fee. Combining payouts, the profit split, evaluation cost and total time gives the expected net value per cycle, its length in trading days, and the return on evaluation fees.
-
-**Risk per trade.** These steps are repeated at every position size from 2 to 20 contracts, with both stages re-solved each time. Smaller sizes raise the payout probability but lengthen every cycle; larger sizes do the reverse.
-
-The dashboard reads these results from an exported file per plan. It shows the sweep by position size, the distribution of payouts per funded account, simulated returns from a batch of evaluations, the optimal RR for any account state, and the rules of the selected plan.
-
-## Validation
-
-### 1) Exact benchmarks
-
-Two fair-coin cases have exact answers. A coin that wins or loses one \$50 grid cell with probability ½ turns post-lock into the gambler's ruin problem: from the lock entry, 20 steps from both the floor and the payout, the expected number of trades is $20 \times 20 = 400$. Before the lock, each new high starts a race between one step up and twenty steps down, which the coin wins with probability $20/21$; locking requires 22 such wins, so $P(\text{lock}) = (20/21)^{22} = 0.341850$. The solver reproduces both values exactly, which verifies the state routing, the barriers and the time calculation.
-
-These cases move exactly one cell and count a lock as worth 1, so they do not test the interpolation between grid points or the hand-off to post-lock. Two further checks cover those: the fast matrix solver agrees with the original solver to within $10^{-16}$ in every state, and a 50K account at \$500 per trade, which has the same geometry in units of risk as a 25K at \$250, gives an identical post-lock payout probability (0.606).
-
-### 2) Out-of-sample test
-
-The optimal policy changes RR with the account's state. To check that this is not fitted noise, the policy is built on the first 442 trades and scored on the last 442, then the other way around. Post-lock is re-solved on each half, so nothing from the test half leaks into the policy. Values are the probability of a first payout:
-
-| Built on | Scored on | Optimal policy | Always RR 1.0 | Always RR 5.0 |
+| Day | Balance | Good days | Value | Best choice |
 |---|---|---|---|---|
-| First half | Second half | 0.316 | 0.282 | 0.280 |
-| Second half | First half | 0.360 | 0.288 | 0.323 |
+| 1 | \$0 | 0 | \$322 | Risk \$600 to make \$2,000 |
+| 2 | \$2,000 | 1 | \$1,081 | Risk \$400 to make \$100 |
+| 3 to 5 | \$2,100 to \$2,300 | 2 to 4 | \$1,166 to \$1,329 | Risk \$400 to make \$100 |
+| 6 | \$2,400 | 5 | \$1,406 | Withdraw \$1,000 |
+| 7 | \$1,400 | 0 | \$723 | Start building again |
 
-Choosing RR by state raises the first-payout probability over the best fixed rule by 3.4 percentage points in the first split (0.316 against 0.282) and 3.7 in the second (0.360 against 0.323), so the gain does not depend on one split. A larger sample is needed to confirm it.
+On day 1 the trade wins 24.2% of the time and leads to a state worth \$1,081. A loss leads to one worth \$113:
 
-<p align="center">
-  <img src="figures/oos_result.png" width="640" alt="Out-of-sample first-payout probability for the state-based policy and two fixed rules">
-  <br>
-  <sub><b>Figure 4.</b> Out-of-sample probability of a first payout. The policy is built on one half of the trades and scored on the other, against always using RR 1.0 or RR 5.0.</sub>
-</p>
+$$0.242 \times 1{,}081 + 0.758 \times 113 - 25 = 322$$
 
-## Results
+The plan has two phases:
 
-All figures use the Lucid 25K Flex rules at \$250 per trade, closing prices, and count a dip to the floor during a trade as a breach, unless stated.
+- **One large trade first.** The most it can lose is \$600 whatever the target, and one big win fixes the floor at \$100. A series of small wins would drag the floor up behind the balance.
+- **Small, likely trades after that.** The payout is capped, so once the balance is high enough the account needs good days, not more profit. Risking more than the target does not raise the expected cash. It gets there one to two days sooner.
 
-**Payout probabilities.** A fresh funded account reaches its first payout with probability 0.344. It locks with probability 0.494, and a locked account is paid with probability 0.696, higher than the 0.606 of an account sitting exactly at the lock level because many locks overshoot with extra cushion. With Lucid's limit of five payouts, a funded account delivers 0.80 payouts on average.
+## End result
 
-**When choosing RR by state helps.** The out-of-sample gain depends on how large each trade is relative to the drawdown. With four full losses of room (Lucid 25K at \$250, or 50K at \$500), the gain for the 25K at \$250 is +3.4 and +3.7 points. With eight losses of room (50K at \$250), it is −4.3 points in one direction and +3.8 in the other. When risk is a large share of the drawdown, a single trade can decide whether the account locks, and the optimal policy exploits this; with more room, a fixed target does nearly as well.
+The solver produces a plan for every state and the value of a new account. Together with the evaluation, that prices the full cycle:
 
-**Intra-trade breaches.** Counting dips to the floor during a trade, measured up to each target's actual exit, lowers the 25K first-payout probability at \$250 from 0.373 to 0.344, and the 50K at \$500 from 0.385 to 0.354. The out-of-sample gain from choosing RR by state shrinks but stays positive in both directions, at +3.4 and +3.7 points for the 25K at \$250.
+$$\text{profit per evaluation} = \text{pass rate} \times \text{funded payouts} - \text{evaluation price}$$
 
-**Thresholds in position size.** The number of full losses to breach is the drawdown divided by the risk per trade, rounded up, so performance drops each time risk crosses the drawdown divided by an integer. On a \$1,000 drawdown, \$450 per trade survives three losses and \$500 survives two.
+Provisional average cash per funded account, from the solver at half the measured edge:
 
-**Probability against time.** Smaller risk raises every payout probability but lengthens every cycle; larger risk does the reverse. Net value per unit of time rises with size over the range examined, which makes this result sensitive to the rules not yet modeled. Results above about 70% of the drawdown depend on how the trade size aligns with the grid and the rule levels, and are treated as provisional.
+| If the firm allows | 2 payouts | 3 payouts | 5 payouts |
+|---|---|---|---|
+| Cash per funded account | \$456 | \$535 | \$592 |
 
-<p align="center">
-  <img src="figures/risk_sweep.png" width="760" alt="First-payout probability and expected trades by risk per trade">
-  <br>
-  <sub><b>Figure 5.</b> Left: probability of a first payout by risk per trade. Right: expected trades until the first payout or a breach, on a log scale. Shaded results are provisional.</sub>
-</p>
-
-**Independence of outcomes.** Against 5,000 random reorderings, the trade sequence shows no excess clustering of losses at the trade or day level. The largest single event, 13 consecutive losing trades on April 23 and 24, 2026, did not recur. This supports treating trades and days as independent draws, within the limits of a 161-day sample.
+These are averages. In the same solve, about one funded account in three is ever paid. The final numbers will come from replaying the five accounts on real days, with ranges and with no, half and full edge.
 
 ## Limitations
 
-**Data.** The trade outcomes cover January to September 2026: 884 trades over 161 trading days, from a strategy selected after a search. The estimates are subject to selection bias, reflect one market regime, and carry no uncertainty ranges. Extending the sample to mid-2024 through 2026 with the strategy's parameters held fixed would allow a genuine out-of-sample test of the strategy itself.
+- **Selection.** The entry rule was designed on 2005 to 2020 data, but the NQ years were examined many times and the stop width was set after seeing some of those results. Live pass rates are expected to be lower than the replay, around 39% to 41%.
+- **Accounts move together.** All five trade in the same direction each day, so they tend to win and lose together.
+- **Fills.** A target counts as filled when the price touches it. Requiring one more tick lowers the five-year pass rate from 41.9% to 41.6%. When one bar touches both the stop and the target, the stop is counted.
+- **Trades end at 15:59.** The solver treats every trade as a win or a loss. On real days about one in ten of the \$2,000 targets reaches neither level by the close.
+- **Firm rules.** Payouts are assumed to be approved, and the rules can change. The daily loss limit still has to be confirmed.
 
-**Rules not yet modeled.** Every plan encoded here requires a minimum number of profitable days per payout cycle, which penalizes fast, high-risk cycles most, so the best position size is likely lower than the current sweep suggests. Position limits, daily loss limits and post-payout floor changes are also absent.
+## Status
 
-**Costs and execution.** Commission and slippage are excluded. At about \$1 per contract per round trip, commission is roughly 0.02R per trade against a mean return near 0.05R. On the bar where a target is reached, 1-minute data cannot show whether the bar's low came first; the model assumes it did, which is conservative.
+| Part | State |
+|---|---|
+| Data, trade resolution, evaluation replay, exact pass rate | Done |
+| Entry rule (`OpeningCandle` in `pfa/entries.py`) | Done |
+| Sizing from the 20-day range | In progress |
+| Funded model as described above | In progress. The code in `pfa/funded.py` still solves the earlier version, with five separate payout stages |
+| Five-account replay with overlapping trades (`pfa/stack.py`) | To do. The opening candle results above came from a test version of this step |
+| Robustness checks on the funded results, tests, saved runs and figures | To do |
 
-**Structure.** Each account takes one trade per day, and accounts are treated as independent. Risk per trade is fixed within a solve, the objective is the probability of a payout rather than value per unit of time, payouts are always taken at the same level, and an account that reaches its payout limit is treated as finished.
+## Running it
 
-**Economics.** The evaluation pass rate (34%) and duration (about 3.4 trading days to pass, 2 to fail) come from a five-account replay of the same trades under the Lucid 25K Flex evaluation rules at 2% risk and RR 1.5, and are reused for the other plans. Lifecycle figures are steady-state averages that ignore the timing of fees and payouts.
-
-
-## Requirements
-
-Python 3.10 or later (the code uses `X | None` type hints). Install the packages with
+Python 3.10 or later.
 
 ```bash
 pip install -r requirements.txt
+python -m pfa.stack        # replays the coin flip and the previous strategy (needs the price data)
 ```
 
-plotly is only needed for the interactive charts in `Rules/Surface3d.py`. The tested versions are Python 3.10.19, numpy 2.2.6, pandas 2.3.3, matplotlib 3.10.8 and pyarrow 23.0.0.
+The replay needs `Rules/data/NQ_1m_backadj.parquet`, built from Databento files by `Rules/data/Parquet Converter.ipynb`. The exact pass rate needs no price data:
 
-### Reproducing the results
+```python
+from pfa.eval_replay import load_rules
+from pfa.mdp import pass_probability
 
-The funded-account results need no market data. The trade ledgers they are built from are committed in `Funded/data/`. From the `Funded` folder:
-
-```bash
-USE_MAE=1 python Make_figures.py     # README figures and figures/validation_table.md
-USE_MAE=1 python run_prelock.py      # pre-lock solve, policy tables, out-of-sample test
-USE_MAE=1 python Export_results.py   # JSON for the dashboard
-python clustering_test.py            # trade- and day-level clustering test
+print(pass_probability(load_rules()))   # (pass rate, average days)
 ```
-
-`PLAN` selects the firm plan (default `lucid25flex`; see `Funded/Config.py`), and `USE_MAE=1` counts a dip to the floor during a trade as a breach, as in every result above. In PowerShell, set them first with `$env:USE_MAE = "1"`.
-
-Rebuilding the ledgers from raw prices (`Rules/Export_ledger.py`) needs the 1-minute NQ data, which comes from Databento under a license that does not allow redistribution, so `Rules/data/` is not included.
 
 ## Repository layout
 
 ```
-Funded/                    Funded-account MDP (the main model)
-  Config.py                firm plan rules for the funded stage
-  Postlock.py, Prelock.py  the two stages, solved by value iteration
-  Sweep.py, Lifecycle.py   risk-per-trade sweep and cycle economics
-  run_postlock.py, run_prelock.py   checks, tables and the out-of-sample test
-  Make_figures.py          README figures and validation table
-  Export_results.py        JSON export for the dashboard
-  clustering_test.py       independence test for trade outcomes
-  Toy_MDP_Engine.py, Solvers.py     the five-state toy MDP
-  data/                    trade ledgers, MAE, day ids and entry times (884 trades)
-  Dashboard Json export/   exported results per plan
-Rules/                     Backtest and evaluation stage
-  Backtest.py              entries + fixed-point stop -> R-multiple ledger
-  Strategy.py, Engine.py   resampling and vectorized Monte Carlo of evaluations
-  Firms.py                 evaluation rules per firm
-  MultiEval.py             multi-account replay of one signal stream
-  Analysis.py, Walkforward.py, Surface3d.py   risk-geometry search and validation
-  Export_ledger.py         builds Funded/data/ from the backtest
-  edge_diagnostic.py       strategy edge vs random and lookahead controls
-  strategies/              entry rules (dual_kernel_v2 is the one used)
-figures/                   README figures and validation table
-Master Analysis/           notebooks for the evaluation and funded analyses
-Markdown Rules/            firm rule summaries
-docs/                      Obsidian vault: method notes, decisions, experiments
-Funded Account Dashboard.html   interactive dashboard (load a file from Dashboard Json export/)
+pfa/                     The current model
+  data.py                load the bars and split them into sessions
+  entries.py             entry rules: opening candle, coin flip, previous strategy
+  bracket.py             which level a trade hits first
+  eval_replay.py         evaluation policy, replay and confidence ranges
+  mdp.py                 exact evaluation pass rate
+  funded.py              funded account MDP
+  stack.py               five accounts through evaluation and funded stages
+configs/                 the firm's rules
+figures/                 README figures
+tests/                   tests (to be written)
+Rules/                   earlier backtest, strategies and the data converter
+Funded/                  first funded model (fixed risk, 884 trades)
+docs/                    method notes for the first model
+Superseded/              earlier versions, including the first README
 ```
-
-Folders named `superseded/` hold earlier versions kept for reference; nothing in the main pipeline imports them.

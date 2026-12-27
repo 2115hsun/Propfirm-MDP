@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1232" width="1200" height="1232" role="img" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<title>A funded account as a Markov decision process</title>
+<desc>The state is balance, peak and good days. The trader either trades or withdraws. Outcomes lead to a new state or a closed account. Values are updated until they stop changing, giving a plan, the value of a new account and the profit per evaluation.</desc>
+<defs><marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7b8794"/></marker><marker id="hr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a32d2d"/></marker></defs>
+<rect width="1200" height="1232" rx="12" fill="#ffffff"/>
+<text x="60" y="58" font-size="28" font-weight="600" fill="#1f2933" text-anchor="start">A funded account as a Markov decision process</text>
+<text x="60" y="88" font-size="18" font-weight="400" fill="#52606d" text-anchor="start">Each trading day: read the state, choose, see the outcome, start again from the new state.</text>
+<text x="60" y="134" font-size="16" font-weight="600" fill="#52606d" text-anchor="start">State: what is known at the start of the day</text>
+<rect x="60" y="150" width="1080" height="150" rx="8" fill="#f3f4f6" stroke="#9aa5b1" stroke-width="1.2"/>
+<rect x="80" y="168" width="330" height="114" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="98" y="199" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">Balance</text>
+<text x="98" y="227" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Profit so far, in $50 steps</text>
+<text x="98" y="251" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Highest balance modeled: $6,000</text>
+<rect x="430" y="168" width="370" height="114" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="448" y="199" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">Peak, which sets the floor</text>
+<text x="448" y="227" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Floor = peak − $1,000</text>
+<text x="448" y="251" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Fixed at $100 once the peak is $1,100</text>
+<rect x="820" y="168" width="300" height="114" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="838" y="199" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">Good days</text>
+<text x="838" y="227" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Days that made $100 or more</text>
+<text x="838" y="251" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Counted from 0 to 5</text>
+<path d="M330 300 L330 350" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M870 300 L870 350" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<text x="60" y="338" font-size="16" font-weight="600" fill="#52606d" text-anchor="start">Action: one choice</text>
+<rect x="60" y="354" width="560" height="140" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.2"/>
+<text x="78" y="385" font-size="19" font-weight="600" fill="#3c3489" text-anchor="start">Trade</text>
+<text x="78" y="413" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Risk $50 to $600, never more than the room above the floor</text>
+<text x="78" y="437" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Target $50 to $2,000, at most 3.5 times the risk</text>
+<text x="78" y="461" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">135 combinations, and each day is charged $25</text>
+<rect x="660" y="354" width="480" height="140" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.2"/>
+<text x="678" y="385" font-size="19" font-weight="600" fill="#085041" text-anchor="start">Withdraw</text>
+<text x="678" y="413" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Needs 5 good days</text>
+<text x="678" y="437" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">$500 to $1,000, up to half the profit</text>
+<text x="678" y="461" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">The trader keeps 90%</text>
+<path d="M190 494 L190 546" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M480 494 L480 546" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M780 494 L780 546" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M1020 494 L1020 546" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<text x="60" y="534" font-size="16" font-weight="600" fill="#52606d" text-anchor="start">Outcome</text>
+<rect x="60" y="550" width="272" height="140" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.2"/>
+<text x="78" y="581" font-size="19" font-weight="600" fill="#3c3489" text-anchor="start">Win, chance p</text>
+<text x="78" y="609" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Balance rises by the target</text>
+<text x="78" y="633" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Peak may rise</text>
+<text x="78" y="657" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Good day if $100 or more</text>
+<rect x="348" y="550" width="272" height="140" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.2"/>
+<text x="366" y="581" font-size="19" font-weight="600" fill="#3c3489" text-anchor="start">Loss, chance 1 − p</text>
+<text x="366" y="609" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Balance falls by the risk</text>
+<text x="366" y="633" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Peak stays the same</text>
+<text x="366" y="657" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Closed if it hits the floor</text>
+<rect x="660" y="550" width="232" height="140" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.2"/>
+<text x="678" y="581" font-size="19" font-weight="600" fill="#085041" text-anchor="start">Kept, 70%</text>
+<text x="678" y="609" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Balance falls by the</text>
+<text x="678" y="633" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">withdrawal, and good</text>
+<text x="678" y="657" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">days restart at 0</text>
+<rect x="908" y="550" width="232" height="140" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.2"/>
+<text x="926" y="581" font-size="19" font-weight="600" fill="#085041" text-anchor="start">Moved to live, 30%</text>
+<text x="926" y="609" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">The firm ends the</text>
+<text x="926" y="633" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">simulated account</text>
+<text x="926" y="657" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">at its discretion</text>
+<path d="M190 690 L190 740" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M440 690 L440 740" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M776 690 L776 740" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M1024 690 L1024 740" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M 590 690 L 590 716 L 950 716 L 950 740" fill="none" stroke="#a32d2d" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#hr)"/>
+<rect x="60" y="744" width="832" height="56" rx="8" fill="#f3f4f6" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="78" y="779" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">Next state: balance, peak and good days are updated, and the choice repeats</text>
+<rect x="908" y="744" width="232" height="56" rx="8" fill="#fdeeee" stroke="#a32d2d" stroke-width="1.2"/>
+<text x="926" y="779" font-size="19" font-weight="600" fill="#791f1f" text-anchor="start">Closed: worth $0</text>
+<path d="M 60 772 L 30 772 L 30 225 L 56 225" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<text x="60" y="856" font-size="16" font-weight="600" fill="#52606d" text-anchor="start">Value: what each state is worth, in dollars</text>
+<rect x="60" y="872" width="1080" height="160" rx="8" fill="#faeeda" stroke="#854f0b" stroke-width="1.2"/>
+<text x="78" y="903" font-size="19" font-weight="600" fill="#633806" text-anchor="start"></text>
+<text x="84" y="910" font-size="18" font-weight="600" fill="#633806" text-anchor="start">If trading</text>
+<text x="270" y="910" font-size="19" font-weight="400" fill="#1f2933" text-anchor="start">V = p × V(after a win) + (1 − p) × V(after a loss) − 25</text>
+<text x="84" y="946" font-size="18" font-weight="600" fill="#633806" text-anchor="start">If withdrawing w</text>
+<text x="270" y="946" font-size="19" font-weight="400" fill="#1f2933" text-anchor="start">V = 0.90 × w + 0.70 × V(after the withdrawal)</text>
+<text x="84" y="982" font-size="18" font-weight="600" fill="#633806" text-anchor="start">Win chance</text>
+<text x="270" y="982" font-size="19" font-weight="400" fill="#1f2933" text-anchor="start">p = risk ÷ (risk + target) + strategy edge − trading costs</text>
+<text x="84" y="1014" font-size="16" font-weight="400" fill="#52606d" text-anchor="start">Each state takes the larger value. The update repeats until no value changes.</text>
+<path d="M230 1032 L230 1078" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M600 1032 L600 1078" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<path d="M970 1032 L970 1078" fill="none" stroke="#7b8794" stroke-width="1.8" marker-end="url(#h)"/>
+<text x="60" y="1066" font-size="16" font-weight="600" fill="#52606d" text-anchor="start">End result</text>
+<rect x="60" y="1082" width="344" height="116" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="78" y="1113" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">A plan for every state</text>
+<text x="78" y="1141" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">How much to risk, what to</text>
+<text x="78" y="1165" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">target, when to withdraw</text>
+<rect x="428" y="1082" width="344" height="116" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="446" y="1113" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">Value of a new account</text>
+<text x="446" y="1141" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Expected payouts, chance of</text>
+<text x="446" y="1165" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">being paid, and days it takes</text>
+<rect x="796" y="1082" width="344" height="116" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="814" y="1113" font-size="19" font-weight="600" fill="#1f2933" text-anchor="start">Profit per evaluation</text>
+<text x="814" y="1141" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">Pass rate × funded payouts</text>
+<text x="814" y="1165" font-size="17" font-weight="400" fill="#1f2933" text-anchor="start">− evaluation price</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1ZDEyOWViMC1hNzU4LTQyMGQtYWZiNi0xNjY5YzQ3ZGU5ODkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaDKOgLytJDqLnNVrPgabuMYAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo4NjIxNDRhYS1hYjgyLTQzNTgtOGVlNi01Mjk5OTI0NmIxZDVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoUYGvyyGlCH+ZDdaX/fFL2wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgggq9FW/y8d6qWBQMDk0b0AVLU6o0bz/tOjrb4HHYMU0ikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaEmDbamNs8kjU+5TNTbMJgAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYINioSpAmev5VSblv4cVvElfT2FazgmSE9KqRg5NsbwKDZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GS0sZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjVkMTI5ZWIwLWE3NTgtNDIwZC1hZmI2LTE2NjljNDdkZTk4OS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjdmZjA0Yjk4LTg2NWQtNDNkMS1hYTRlLTJjNTRhNjQyZjUzNHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCCr0Vb/Lx3qpYFAwOTRvQBUtTqjRvP+06OtvgcdgxTSKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggZSYeQCfmBf2TkRSTeF2YCqHFIAA0agTktSUqEpTuk92iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggte1dE4BMF5UAUKCqV8t0+kXMsmkzQaabmxC3VtVjZZ10Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQLQF2L+xRl+wCaFTluuXc+pjGK/h5uophnjasdmE4NuCcyHeiNS9ddohbTNIXckEfVKMZc8p6TnZ1miPSuJwO0I=</c2pa:manifest></metadata></svg>
