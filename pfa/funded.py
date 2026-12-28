@@ -13,7 +13,7 @@ from .data import ROOT
 
 GRID = 50                # dollars between balances
 TOP = 6000               # highest balance on the grid
-STOP_PTS = 30            # contracts are chosen so a stop sits about this far away
+STOP_PTS = 60            # contracts are chosen so a stop sits about this far away
 MICRO = 2                # dollars per point for one MNQ
 MAX_TARGET_PTS = 100     # furthest target allowed in one day
 MAX_REWARD = 5           # target can be at most this many times the risk
@@ -52,15 +52,15 @@ def load_funded_rules(path=ROOT / "Configs" / "lucid_flex_25k.json"):
     )
 
 
-def contract_size(risk):
-    """Dollars per point that puts the stop about STOP_PTS away. Never above 10 micros (1 mini)."""
-    micros = np.clip(np.round(risk / STOP_PTS / MICRO), 1, 10)
+def contract_size(risk, stop_pts=STOP_PTS, most=10):
+    """Dollars per point that puts the stop at least stop_pts away, up to `most` micros."""
+    micros = np.clip(np.floor(risk / (stop_pts * MICRO)), 1, most)
     return micros * MICRO
 
 
-def trade_cost(dollars_per_point, micro_fee=1.0, mini_fee=4.0):
+def trade_cost(dollars_per_point, micro_fee=1.0):
     """Round-trip fee and one tick of slippage on a stop, for this contract size."""
-    fee = np.where(dollars_per_point >= 20, mini_fee, dollars_per_point / MICRO * micro_fee)
+    fee = dollars_per_point / MICRO * micro_fee
     return fee, 0.25 * dollars_per_point
 
 

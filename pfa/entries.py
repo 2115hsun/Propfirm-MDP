@@ -20,13 +20,23 @@ DUAL_KERNEL = dict(
     min_body_pts=0, use_wick=True, use_ext=False, use_er=False, use_cq=False,
     min_gap_bars=2, sess_start="09:30", sess_end="11:15",
 )
+def stop_widths(days, share=0.15, lookback=20):
+    """Stop distance in points for each day: a share of the average dailyi range before it."""
+    ranges = [day.high.max() - day.low.min() for day in days]
+    widths = {}
+    for i in range(lookback,len(days)):
+        widths[days[i].day] = share * np.mean(ranges[i - lookback:i])
+    return widths
+
 class OpeningCandle:
     """Trade the direction of the first 10 minutes, one account every 15 minutes."""
+    overlap = True
 
     def __init__(self, minutes=10, min_body=0.20, gap=15):
         self.minutes = minutes
         self.min_body = min_body
         self.gap = gap
+     
 
     def direction(self, day):
         """+1, -1, or 0 when the candle's body is too small to call."""
@@ -46,6 +56,7 @@ class OpeningCandle:
 
 class CoinFlip:
     """Enter as soon as the last trade closes, long or short at random."""
+    overlap = False
 
     def __init__(self, seed=0):
         self.rng = np.random.default_rng(seed)
@@ -56,6 +67,7 @@ class CoinFlip:
 
 class DualKernel:
     """dual_kernel_v2 signals, entered at the open of the bar after the signal."""
+    overlap = False
 
     def __init__(self, bars, params=DUAL_KERNEL):
         path = ROOT / "Rules" / "strategies" / "dual_kernel_v2.py"

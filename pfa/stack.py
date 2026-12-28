@@ -25,26 +25,26 @@ from .mdp import pass_probability
 DAY_COST = 25            # about what one slot earns per day with no edge
 
 
-@dataclass
+@dataclass # initialize account state
 class Account:
-    start: pd.Timestamp = None
-    funded: bool = False
-    balance: float = 0.0
-    peak: float = 0.0
-    best_day: float = 0.0
-    good_days: int = 0
-    paid: int = 0            # payouts taken
-    cash: float = 0.0        # your share of them
+    start: pd.Timestamp = None  # first day it traded
+    funded: bool = False        # False = evaluation account, True = funded account
+    balance: float = 0.0        # current account balance
+    peak: float = 0.0           # highest EOD balance 
+    best_day: float = 0.0       # best single day PnL
+    good_days: int = 0          # number of $100+ trading days since last payout (or none if no payout yet)
+    paid: int = 0               # payouts taken
+    cash: float = 0.0           # your share of them
     days: int = 0
 
-
+# Round the stop down so we never risk more than intended, and the target up to ensure we reach it
 def place(day, minute, direction, risk, target, dollars_per_point, fee, slip_ticks=1):
     """Send one bracket order. Returns the trade as a dict."""
     stop_pts = max(TICK, math.floor(risk / dollars_per_point / TICK) * TICK)
     target_pts = max(TICK, math.ceil((target + fee) / dollars_per_point / TICK) * TICK)
-    fill = resolve(day, minute, direction, stop_pts, target_pts)
+    fill = resolve(day, minute, direction, stop_pts, target_pts) # Find out which level the price touched first 
     pnl = fill.points * dollars_per_point - fee
-    if fill.outcome == "stop":
+    if fill.outcome == "stop": # Only stops slip, because TP are limit orders, so they fill at their intended price
         pnl -= slip_ticks * TICK * dollars_per_point
     return dict(day=day.day, minute=minute, direction=direction, stop_pts=stop_pts,
                 target_pts=target_pts, outcome=fill.outcome, points=fill.points,
@@ -53,30 +53,30 @@ def place(day, minute, direction, risk, target, dollars_per_point, fee, slip_tic
 
 def trade_eval(acct, day, minute, direction, rules, dollars_per_point=20, fee=4):
     """One day in an eval. Returns the trade and "pass", "fail" or None (still open)."""
-    risk, target = next_order(acct.balance, acct.peak, acct.best_day, rules)
+    risk, target = next_order(acct.balance, acct.peak, acct.best_day, rules) # Smaller of $600 and the room left, so size drops by itself after a loss
     trade = place(day, minute, direction, risk, target, dollars_per_point, fee)
     acct.balance += trade["pnl"]
     acct.best_day = max(acct.best_day, trade["pnl"])
     acct.days += 1
-    if acct.balance <= floor_at(acct.peak, rules):
+    if acct.balance <= floor_at(acct.peak, rules): # Check the floor before updating the peak
         return trade, "fail"
     acct.peak = max(acct.peak, acct.balance)
-    if acct.balance >= rules.target and acct.best_day / rules.consistency <= acct.balance:
+    if acct.balance >= rules.target and acct.best_day / rules.consistency <= acct.balance: # Pass = target reached and best day is at most half of the total profit
         return trade, "pass"
     return trade, None
 
 
-def trade_funded(acct, day, minute, direction, plan):
+def trade_funded(acct, day, minute, direction, plan): # Ask the solved plan what to do from this balance, peak and good-day count
     """One day in a funded account, payout request first. Returns the trade and "closed" or None."""
     rules = plan.rules
     risk, target, ask = plan.order(acct.balance, acct.peak, acct.good_days, acct.paid)
-    if ask:
+    if ask: # Take the payout: keep 90%, lower the balance, restart the good days count. 
         acct.cash += rules.split * ask
         acct.balance -= ask
         acct.paid += 1
         acct.good_days = 0
         acct.peak = max(acct.peak, rules.lock_peak)      # the first payout locks the floor
-        if acct.paid == rules.payouts:
+        if acct.paid == rules.payouts: # Last payout allowed, so the account is finished without further trading
             return None, "closed"
         risk, target, _ = plan.order(acct.balance, acct.peak, acct.good_days, acct.paid)
 
@@ -98,7 +98,7 @@ def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY)
     A finished eval is replaced by a new one the next day. With a funded plan, an eval that
     passes becomes a funded account in the same slot. Without one, only evals are traded.
     """
-    line = deque(Account() for _ in range(accounts))
+    line = deque(Account() for _ in range(accounts)) # five accounts in the stack
     trades, evals, funded = [], [], []
 
     for day in days:
@@ -108,7 +108,7 @@ def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY)
             if entry is None or entry[0] > last_entry:
                 break
             acct = line[slot]
-            acct.start = acct.start or day.day
+            acct.start = acct.start or day.day 
             if acct.funded:
                 trade, status = trade_funded(acct, day, *entry, plan)
             else:
@@ -117,14 +117,16 @@ def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY)
 
             if trade:
                 trades.append(trade | {"funded": acct.funded})
-                minute = trade["closed"]
-            if status:
+                # Same-direction trades can overlap, so look for the next entry right away.
+                # Otherwise wait for this trade to close, or two accounts could be long and short.
+                minute = entry[0] + 1 if source.overlap else trade["closed"]
+            if status: # Define account status and save the result, and reset the account if necessary
                 row = {"start": acct.start, "status": status, "days": acct.days}
                 if acct.funded:
                     funded.append(row | {"payouts": acct.paid, "cash": acct.cash})
                 else:
                     evals.append(row)
-                line[slot] = Account(funded=(status == "pass" and plan is not None))
+                line[slot] = Account(funded=(status == "pass" and plan is not None)) # Reset the account for the next round, ONE AT A TIME
         line.rotate(-traded)
 
     return pd.DataFrame(trades), pd.DataFrame(evals), pd.DataFrame(funded)

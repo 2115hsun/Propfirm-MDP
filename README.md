@@ -180,16 +180,6 @@ These are averages. In the same solve, about one funded account in three is ever
 - **Trades end at 15:59.** The solver treats every trade as a win or a loss. On real days about one in ten of the \$2,000 targets reaches neither level by the close.
 - **Firm rules.** Payouts are assumed to be approved, and the rules can change. The daily loss limit still has to be confirmed.
 
-## Status
-
-| Part | State |
-|---|---|
-| Data, trade resolution, evaluation replay, exact pass rate | Done |
-| Entry rule (`OpeningCandle` in `pfa/entries.py`) | Done |
-| Sizing from the 20-day range | In progress |
-| Funded model as described above | In progress. The code in `pfa/funded.py` still solves the earlier version, with five separate payout stages |
-| Five-account replay with overlapping trades (`pfa/stack.py`) | To do. The opening candle results above came from a test version of this step |
-| Robustness checks on the funded results, tests, saved runs and figures | To do |
 
 ## Running it
 
