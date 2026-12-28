@@ -15,8 +15,8 @@ GRID = 50                # dollars between balances
 TOP = 6000               # highest balance on the grid
 STOP_PTS = 60            # contracts are chosen so a stop sits about this far away
 MICRO = 2                # dollars per point for one MNQ
-MAX_TARGET_PTS = 100     # furthest target allowed in one day
-MAX_REWARD = 5           # target can be at most this many times the risk
+STAY = [1.0, 0.6, 0.3, 0.3, 0.0]   # my guess: chance of keeping the account after payouts 1 to 5
+MAX_REWARD = 3.5           # target can be at most this many times the risk
 
 
 @dataclass
@@ -76,17 +76,18 @@ class FundedPlan:
     eval instead. At 0, any real edge makes the solver trade tiny sizes for hundreds of days.
     """
 
-    def __init__(self, rules, edge=0.0, day_cost=0.0):
+    def __init__(self, rules, edge=0.0, day_cost=0.0, stay=STAY):
         self.rules = rules
         self.edge = edge
         self.day_cost = day_cost
+        self.stay = stay
         self._build_states()
         self._build_trades()
 
         self.value, self.risk, self.target, self.payout = [], [], [], []
         next_value = np.zeros(len(self.balance))          # nothing comes after the last payout
-        for _ in range(rules.payouts):
-            value, best, amount = self._solve_stage(next_value)
+        for k in reversed(range(rules.payouts)):          # last payout first
+            value, best, amount = self._solve_stage(stay[k] * next_value)
             self.value.insert(0, value)
             self.risk.insert(0, self.actions[best, 0])
             self.target.insert(0, self.actions[best, 1])
@@ -123,13 +124,14 @@ class FundedPlan:
             (risk, target)
             for risk in np.arange(GRID, r.daily_loss_limit + GRID, GRID)
             for target in [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 1000, 1250, 1500, 1750, 2000]
-            if target <= MAX_REWARD * risk and target <= MAX_TARGET_PTS * contract_size(risk)])
+            if target <= MAX_REWARD * risk])
 
         risk, target = self.actions[:, 0:1], self.actions[:, 1:2]
         fee, slip = trade_cost(contract_size(risk))
         # fair odds, less what the trade costs, plus any edge
         fair = risk / (risk + target)
-        self.p_win = fair + self.edge - (fee + (1 - fair) * slip) / (risk + target)
+        edge = self.edge * np.minimum(1, target / risk)      # small targets keep little of the edge
+        self.p_win = fair + edge - (fee + (1 - fair) * slip) / (risk + target)
 
         room = self.balance - floor_of(self.peak, r)
         self.allowed = risk <= room
@@ -156,11 +158,14 @@ class FundedPlan:
 
     def _solve_stage(self, next_value, tol=1e-6):
         """Value iteration: keep taking the best choice until no value changes."""
+        # choice 1: withdraw. next_value is what the account is worth after this payout
         ask_worth, ask_amount = self._payout_choice(next_value)
         value = np.zeros(len(self.balance) + 1)           # the extra last entry is a closed account
         while True:
+            # choice 2: the best trade from each state
             trade = np.where(self.allowed,
                              self.p_win * value[self.win_state] + (1 - self.p_win) * value[self.loss_state] - self.day_cost, -np.inf)
+            # each state is worth the better of the two
             new = np.maximum(trade.max(axis=0), ask_worth)
             change = np.abs(new - value[:-1]).max()
             value[:-1] = new
@@ -199,7 +204,7 @@ class FundedPlan:
                 alive[k] = alive[k] * ~asking
                 if k + 1 < self.rules.payouts:
                     after = self.find(self.balance - self.payout[k], np.full(n, self.rules.lock_peak), 0)
-                    np.add.at(alive[k + 1], after[asking], chance[asking])
+                    np.add.at(alive[k + 1], after[asking], self.stay[k] * chance[asking])
             days += alive.sum()
             if alive.sum() < 1e-9:
                 break

@@ -13,6 +13,7 @@ from collections import deque
 from dataclasses import dataclass
 
 import pandas as pd
+import numpy as np
 
 from .bracket import resolve
 from .data import ROOT, load_bars, sessions
@@ -21,6 +22,7 @@ from .eval_replay import (TICK, block_bootstrap, floor_at, load_rules, monthly,
                           next_order, pass_rate)
 from .funded import FundedPlan, contract_size, floor_of, load_funded_rules, trade_cost
 from .mdp import pass_probability
+from .entries import LAST_ENTRY, CoinFlip, DualKernel, measure_edge, stop_widths
 
 DAY_COST = 25            # about what one slot earns per day with no edge
 
@@ -36,6 +38,7 @@ class Account:
     paid: int = 0               # payouts taken
     cash: float = 0.0           # your share of them
     days: int = 0
+    cycle_start: float = 0.0    # balance right after the last payout
 
 # Round the stop down so we never risk more than intended, and the target up to ensure we reach it
 def place(day, minute, direction, risk, target, dollars_per_point, fee, slip_ticks=1):
@@ -51,9 +54,12 @@ def place(day, minute, direction, risk, target, dollars_per_point, fee, slip_tic
                 pnl=pnl, closed=minute + fill.bars_held)
 
 
-def trade_eval(acct, day, minute, direction, rules, dollars_per_point=20, fee=4):
+def trade_eval(acct, day, minute, direction, rules, width):
     """One day in an eval. Returns the trade and "pass", "fail" or None (still open)."""
     risk, target = next_order(acct.balance, acct.peak, acct.best_day, rules) # Smaller of $600 and the room left, so size drops by itself after a loss
+    # Fewer micros when the market moves more, so the risk stays about $600
+    dollars_per_point = float(contract_size(risk, width, most=20))
+    fee = float(trade_cost(dollars_per_point)[0])
     trade = place(day, minute, direction, risk, target, dollars_per_point, fee)
     acct.balance += trade["pnl"]
     acct.best_day = max(acct.best_day, trade["pnl"])
@@ -66,21 +72,25 @@ def trade_eval(acct, day, minute, direction, rules, dollars_per_point=20, fee=4)
     return trade, None
 
 
-def trade_funded(acct, day, minute, direction, plan): # Ask the solved plan what to do from this balance, peak and good-day count
+def trade_funded(acct, day, minute, direction, plan, width, rng): # Ask the solved plan what to do from this balance, peak and good-day count
     """One day in a funded account, payout request first. Returns the trade and "closed" or None."""
     rules = plan.rules
     risk, target, ask = plan.order(acct.balance, acct.peak, acct.good_days, acct.paid)
-    if ask: # Take the payout: keep 90%, lower the balance, restart the good days count. 
+    if ask and acct.balance > acct.cycle_start: # Lucid also needs a net gain since the last payout # Take the payout: keep 90%, lower the balance, restart the good days count. 
         acct.cash += rules.split * ask
         acct.balance -= ask
         acct.paid += 1
         acct.good_days = 0
+        acct.cycle_start = acct.balance 
         acct.peak = max(acct.peak, rules.lock_peak)      # the first payout locks the floor
         if acct.paid == rules.payouts: # Last payout allowed, so the account is finished without further trading
             return None, "closed"
+        if rng.random() >= plan.stay[acct.paid - 1]: # moved to live, so the account is finished
+            return None, "closed"
         risk, target, _ = plan.order(acct.balance, acct.peak, acct.good_days, acct.paid)
 
-    dollars_per_point = float(contract_size(risk))
+    most = 10 if acct.balance < 1000 else 20     # Lucid's limit until you're up $1,000
+    dollars_per_point = float(contract_size(risk, width, most))
     trade = place(day, minute, direction, risk, target, dollars_per_point,
                   float(trade_cost(dollars_per_point)[0]))
     acct.balance += trade["pnl"]
@@ -92,7 +102,7 @@ def trade_funded(acct, day, minute, direction, plan): # Ask the solved plan what
     return trade, None
 
 
-def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY):
+def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY, share=0.15, seed=0):
     """Trade the stack through every day. Returns (trades, evals, funded) tables.
 
     A finished eval is replaced by a new one the next day. With a funded plan, an eval that
@@ -100,9 +110,15 @@ def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY)
     """
     line = deque(Account() for _ in range(accounts)) # five accounts in the stack
     trades, evals, funded = [], [], []
+    widths = stop_widths(days, share)            # each day's stop distance
+    rng = np.random.default_rng(seed)            # for the chance of being moved to live
 
     for day in days:
+        if day.day not in widths:                # the first 20 days have no range history
+            continue
+        width = widths[day.day]
         minute, traded = 0, 0
+
         for slot in range(accounts):
             entry = source.next_entry(day, minute)
             if entry is None or entry[0] > last_entry:
@@ -110,9 +126,9 @@ def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY)
             acct = line[slot]
             acct.start = acct.start or day.day 
             if acct.funded:
-                trade, status = trade_funded(acct, day, *entry, plan)
+                trade, status = trade_funded(acct, day, *entry, plan, width, rng)
             else:
-                trade, status = trade_eval(acct, day, *entry, rules)
+                trade, status = trade_eval(acct, day, *entry, rules, width)
             traded += 1
 
             if trade:

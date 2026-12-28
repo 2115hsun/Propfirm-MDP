@@ -1,6 +1,6 @@
 # Trading prop firm accounts as a stochastic control problem
 
-> **Draft, December 27, 2026.** The project is being rebuilt around a simpler entry rule and a new funded account model. The evaluation results below are current. The funded results are provisional until the full replay is rerun (see [Status](#status)). The first version of this README is in [`Superseded/README_first_model.md`](Superseded/README_first_model.md).
+> **Draft, December 27, 2026.** The project is being rebuilt around a simpler entry rule and a new funded account model. The evaluation results below are current. The funded results are provisional until the full replay is rerun. The first version of this README is in [`Superseded/README_first_model.md`](Superseded/README_first_model.md).
 
 A prop firm sells evaluations: pay a small fee, reach a profit target without breaking the rules, and receive a funded account that pays out real money. This project asks two questions:
 
@@ -21,7 +21,7 @@ All figures use the Lucid Trading 25K Flex plan. Dollar amounts are measured fro
 | Consistency | Best day at most 50% of total profit (paid add-on) | None |
 | Daily loss limit | \$600 in the model, still to be confirmed for this plan | Same |
 | Payout | None | Half the profit, from \$500 to \$1,000, of which the trader keeps 90% |
-| Needed for each payout | None | Five days of at least \$100 |
+| Needed for each payout | None | Five days of at least \$100, and a net gain since the last payout |
 | Number of payouts | None | At most five, after which the firm may move the account to live trading |
 | Price | \$59.20, including the add-on | None |
 
@@ -107,13 +107,13 @@ A funded account has no finish line. Every day there is a decision, and the best
 
 | Part | In this project |
 |---|---|
-| **State** | Balance, highest balance (the peak), and good days since the last payout: 3,348 states |
+| **State** | Balance, highest balance (the peak), good days since the last payout, and payouts taken: 3,348 states for each of the five payouts |
 | **Action** | Trade, choosing one of 135 pairs of risk and target, or withdraw |
-| **Transition** | A win or a loss moves the balance, peak and good days. A withdrawal lowers the balance and restarts the good days |
+| **Transition** | A win or a loss moves the balance, peak and good days. A withdrawal lowers the balance, restarts the good days and adds one to the payouts taken |
 | **Reward** | 90% of each withdrawal, less \$25 for each trading day |
 | **End** | The balance reaches the floor, or the firm moves the account to live trading |
 
-These three numbers are enough because everything that happened before today matters only through them. The peak is needed because it sets the floor, and the good days are needed because they decide when a payout is allowed.
+These four numbers are enough because everything that happened before today matters only through them. The peak sets the floor, the good days decide when a payout is allowed, and the payouts taken set the chance of being moved to live trading.
 
 ### Chance of winning a trade
 
@@ -125,33 +125,44 @@ The edge shrinks for small targets because real trades with small targets showed
 
 ### Value of a state
 
-The value $V(s)$ of a state is what the account is worth from there, in dollars, if every later decision is the best one:
+The value $V_k(s)$ is what an account is worth in dollars after $k$ payouts, in state $s$, if every later decision is the best one:
 
-$$V(s) = \max\left\lbrace \max_{\text{risk, target}} \big[\, p\,V(s_{\text{win}}) + (1-p)\,V(s_{\text{loss}}) - 25 \,\big],\ \ \max_{w} \big[\, 0.9\,w + q\,V(s_{\text{after}}) \,\big] \right\rbrace$$
+$$V_k(s) = \max\left\lbrace \max_{\text{risk, target}} \big[\, p\,V_k(s_{\text{win}}) + (1-p)\,V_k(s_{\text{loss}}) - 25 \,\big],\ \ \max_{w} \big[\, 0.9\,w + q_{k+1}\,V_{k+1}(s_{\text{after}}) \,\big] \right\rbrace$$
 
 The first part is the best trade and the second is the best withdrawal $w$. A closed account is worth zero.
 
-**The number of payouts is uncertain.** Five is the most the plan allows, but the firm can move an account to live trading sooner. The model gives each account a chance $q = 0.7$ of continuing after a payout and counts the move to live as worth nothing. The 0.7 is an assumption. Values of 0.5 and 0.9 give nearly the same result.
+**The number of payouts is uncertain.** Five is the most the plan allows, but the firm can move an account to live trading sooner. The model uses a chance $q$ of keeping the account after each payout and counts a move to live as worth nothing:
+
+| After payout | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Chance of keeping the account, $q$ | 100% | 60% | 30% | 30% | 0% |
+
+These chances are judgments, not published figures. They change the value of an account more than the way it is traded: if every account could reach all five payouts, the average cash would be \$595 instead of \$512.
 
 ### Solving it
 
-Each state's value depends on the value of the states after it, so the values cannot be filled in directly. **Value iteration** starts every value at zero, applies the equation to every state, and repeats until nothing changes. On the first pass only the states that can withdraw are worth anything. Each later pass carries that value back by one more day.
+The solution uses two methods.
+
+- **Backward induction over the payouts.** Nothing follows the fifth payout, so that stage is solved first. Its values feed the fourth, and so on back to a new account.
+- **Value iteration within each stage.** The number of days is open-ended, so a state's value depends on states that have not been solved yet. Every value starts at zero, the equation is applied to every state, and this repeats until nothing changes.
 
 ### Example
 
 A new account where every trade wins, using half the measured edge (provisional):
 
-| Day | Balance | Good days | Value | Best choice |
-|---|---|---|---|---|
-| 1 | \$0 | 0 | \$322 | Risk \$600 to make \$2,000 |
-| 2 | \$2,000 | 1 | \$1,081 | Risk \$400 to make \$100 |
-| 3 to 5 | \$2,100 to \$2,300 | 2 to 4 | \$1,166 to \$1,329 | Risk \$400 to make \$100 |
-| 6 | \$2,400 | 5 | \$1,406 | Withdraw \$1,000 |
-| 7 | \$1,400 | 0 | \$723 | Start building again |
+| Day | Balance | Good days | Payouts taken | Value | Best choice |
+|---|---|---|---|---|---|
+| 1 | \$0 | 0 | 0 | \$357 | Risk \$600 to make \$2,000 |
+| 2 | \$2,000 | 1 | 0 | \$1,183 | Risk \$400 to make \$100 |
+| 3 to 5 | \$2,100 to \$2,300 | 2 to 4 | 0 | \$1,275 to \$1,455 | Risk \$400 to make \$100 |
+| 6 | \$2,400 | 5 | 0 | \$1,542 | Withdraw \$1,000 |
+| 7 | \$1,400 | 0 | 1 | \$642 | Start building again |
 
-On day 1 the trade wins 24.2% of the time and leads to a state worth \$1,081. A loss leads to one worth \$113:
+On day 1 the trade wins 24.2% of the time and leads to a state worth \$1,183. A loss leads to one worth \$127:
 
-$$0.242 \times 1{,}081 + 0.758 \times 113 - 25 = 322$$
+$$0.242 \times 1{,}183 + 0.758 \times 127 - 25 \approx 357$$
+
+On day 6 the withdrawal pays \$900 and the account always continues after a first payout: $900 + 1.0 \times 642 = 1{,}542$.
 
 The plan has two phases:
 
@@ -164,13 +175,15 @@ The solver produces a plan for every state and the value of a new account. Toget
 
 $$\text{profit per evaluation} = \text{pass rate} \times \text{funded payouts} - \text{evaluation price}$$
 
-Provisional average cash per funded account, from the solver at half the measured edge:
+Provisional results from the solver for one new funded account:
 
-| If the firm allows | 2 payouts | 3 payouts | 5 payouts |
+| Edge assumed | None | Half of measured | All of measured |
 |---|---|---|---|
-| Cash per funded account | \$456 | \$535 | \$592 |
+| Average cash | \$467 | \$512 | \$564 |
+| Chance of at least one payout | 31% | 33% | 35% |
+| Average days | 5.9 | 6.2 | 6.6 |
 
-These are averages. In the same solve, about one funded account in three is ever paid. The final numbers will come from replaying the five accounts on real days, with ranges and with no, half and full edge.
+These are averages, and most accounts are never paid. The final numbers will come from replaying the five accounts on real days, with ranges and with no, half and full edge.
 
 ## Limitations
 
@@ -178,7 +191,7 @@ These are averages. In the same solve, about one funded account in three is ever
 - **Accounts move together.** All five trade in the same direction each day, so they tend to win and lose together.
 - **Fills.** A target counts as filled when the price touches it. Requiring one more tick lowers the five-year pass rate from 41.9% to 41.6%. When one bar touches both the stop and the target, the stop is counted.
 - **Trades end at 15:59.** The solver treats every trade as a win or a loss. On real days about one in ten of the \$2,000 targets reaches neither level by the close.
-- **Firm rules.** Payouts are assumed to be approved, and the rules can change. The daily loss limit still has to be confirmed.
+- **Firm rules.** Payouts are assumed to be approved, the chances of being moved to live trading are estimates, and the rules can change. The solver does not track the net gain since the last payout. In simulation that rule blocked under 2% of payout requests. The daily loss limit still has to be confirmed.
 
 
 ## Running it
