@@ -1,12 +1,12 @@
-"""Five accounts, one trade each per day, never two trades open at once.
+"""Five accounts, one trade each per day.
 
     python -m pfa.stack
 
-Trade 1 goes to the first account in line. When it closes, the source is asked for the next
-trade, which goes to the next account, until all five have traded or it is 11:15. Accounts
-that missed out go first the next day. Because trades never overlap, two accounts can never
-be long and short together, which Lucid bans as hedging.
+Each account takes the next trade in line. With the opening candle, all trades on a day go the same
+direction, so they can overlap. Any other source waits for the last trade to close, so two accounts
+are never long and short together, which Lucid bans as hedging.
 """
+
 import json
 import math
 from collections import deque
@@ -17,15 +17,13 @@ import numpy as np
 
 from .bracket import resolve
 from .data import ROOT, load_bars, sessions
-from .entries import LAST_ENTRY, CoinFlip, DualKernel, measure_edge
 from .eval_replay import (TICK, block_bootstrap, floor_at, load_rules, monthly,
                           next_order, pass_rate)
 from .funded import FundedPlan, contract_size, floor_of, load_funded_rules, trade_cost
-from .mdp import pass_probability
-from .entries import LAST_ENTRY, CoinFlip, DualKernel, measure_edge, stop_widths
+from .entries import LAST_ENTRY, DayCoin, OpeningCandle, measure_edge, stop_widths
 
 DAY_COST = 25            # about what one slot earns per day with no edge
-
+EDGE_KEPT = 0.5          # share of the measured edge the funded plan relies on
 
 @dataclass # initialize account state
 class Account:
@@ -148,46 +146,53 @@ def run_stack(days, source, rules, plan=None, accounts=5, last_entry=LAST_ENTRY,
     return pd.DataFrame(trades), pd.DataFrame(evals), pd.DataFrame(funded)
 
 
-def report(name, days, sources, rules, funded_rules, price):
-    """Replay each source, then put its measured edge through the eval odds and funded solver."""
-    runs = [run_stack(days, source, rules) for source in sources]
-    trades = pd.concat([r[0] for r in runs])
-    evals = pd.concat([r[1] for r in runs])
-    edge, error = measure_edge(trades)
-    low, high = block_bootstrap(monthly(evals))
-    print(f"\n{name}")
-    print(f"  trades per day          {len(trades) / len(days) / len(sources):.2f}")
-    print(f"  edge per trade          {edge:+.2%}  (95% range {edge - 1.96 * error:+.2%} to {edge + 1.96 * error:+.2%})")
-    print(f"  pass rate, real days    {pass_rate(evals):.1%}  (95% range {low:.1%} to {high:.1%}, {len(evals):,} evals)")
-
-    for label, e in (("no edge", 0.0), ("measured edge", edge)):
-        chance, eval_days = pass_probability(rules, edge=e)
-        f = FundedPlan(funded_rules, edge=e, day_cost=DAY_COST).forecast()
-        profit = chance * f["dollars"] - price
-        print(f"  solver, {label:<15} pass {chance:.1%} | funded ${f['dollars']:.0f}, "
-              f"payout chance {f['any_payout']:.1%} | profit per eval ${profit:.0f}")
-
-    # the whole cycle on real days, always following the no-edge plan
-    plan = FundedPlan(funded_rules, day_cost=DAY_COST)
-    cycles = [run_stack(days, source, rules, plan) for source in sources]
-    n_evals = sum(len(c[1]) for c in cycles) / len(cycles)
-    accts = pd.concat([c[2] for c in cycles])
-    cash = accts["cash"].sum() / len(cycles)
-    print(f"  full cycle, real days   {n_evals:.0f} evals, funded ${accts['cash'].mean():.0f}, "
-          f"payout chance {(accts['payouts'] > 0).mean():.1%} | profit per eval ${cash / n_evals - price:.0f}")
+def full_cycle(days, source, rules, plan, price, seed=0):
+    """One run of the whole cycle: evals, funded accounts and payouts."""
+    evals_only = run_stack(days, source, rules)[1]        # all five slots on evals, the bigger sample
+    _, evals, funded = run_stack(days, source, rules, plan, seed=seed)
+    return {"pass rate": pass_rate(evals_only),
+            "cash per funded account": funded["cash"].mean(),
+            "paid at least once": (funded["payouts"] > 0).mean(),
+            "profit per eval": funded["cash"].sum() / len(evals) - price}
 
 
-def main(seeds=10):
-    path = ROOT / "Configs" / "lucid_flex_25k.json"
+def compare(days, rules, plan, price, runs=100):
+    """The opening candle against coin flips on the same days, times and sizes.
+
+    Returns a summary table and the coin flip runs. The opening candle is also run many times,
+    because being moved to live is random.
+    """
+    rule = pd.DataFrame([full_cycle(days, OpeningCandle(), rules, plan, price, i) for i in range(runs)])
+    coin = pd.DataFrame([full_cycle(days, DayCoin(i), rules, plan, price, i) for i in range(runs)])
+    table = pd.DataFrame({"opening candle": rule.mean(), "coin flip": coin.mean(),
+                          "coins as good": (coin >= rule.mean()).mean()})
+    return table, coin
+
+
+def last_years(days, years):
+    """The most recent years, plus the 20 days before them that the range needs."""
+    start = days[-1].day - pd.DateOffset(years=years)
+    first = next(i for i, day in enumerate(days) if day.day > start)
+    return days[max(0, first - 20):]
+
+
+def main():
+    path = ROOT / "configs" / "lucid_flex_25k.json"
     price = json.loads(path.read_text())["price"]
     cost = price["with_code"] + price["consistency_50_addon"]
-    rules, funded_rules = load_rules(path=path), load_funded_rules(path)
+    rules = load_rules(path=path)
 
-    bars = load_bars()
-    days = sessions(bars)
+    days = sessions(load_bars())
+    trades, evals, _ = run_stack(days, OpeningCandle(), rules)
+    edge, error = measure_edge(trades)
+    plan = FundedPlan(load_funded_rules(path), edge=EDGE_KEPT * edge, day_cost=DAY_COST)
+    low, high = block_bootstrap(monthly(evals))
     print(f"{len(days):,} days, {days[0].day.date()} to {days[-1].day.date()}, eval price ${cost:.2f}")
-    report(f"Coin flip ({seeds} runs)", days, [CoinFlip(s) for s in range(seeds)], rules, funded_rules, cost)
-    report("dual_kernel_v2", days, [DualKernel(bars)], rules, funded_rules, cost)
+    print(f"edge per trade  {edge:+.1%} (95% range {edge - 1.96 * error:+.1%} to {edge + 1.96 * error:+.1%})")
+    print(f"pass rate       {pass_rate(evals):.1%} (95% range {low:.1%} to {high:.1%})")
+    for years in (1, 5):
+        table, _ = compare(last_years(days, years), rules, plan, cost)
+        print(f"\npast {years} year(s)\n{table.round(3)}")
 
 
 if __name__ == "__main__":

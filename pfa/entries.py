@@ -53,7 +53,20 @@ class OpeningCandle:
             return None                      # no trade today
         late = max(0, minute - self.minutes)
         return self.minutes + math.ceil(late / self.gap) * self.gap, direction
+    
+class DayCoin(OpeningCandle):
+    """The opening candle's days and times, with one random direction per day. The fair comparison."""
 
+    def __init__(self, seed=0):
+        super().__init__()
+        self.seed = seed
+
+    def direction(self, day):
+        if super().direction(day) == 0:
+            return 0                         # skip the same days
+        rng = np.random.default_rng((self.seed, day.day.toordinal()))
+        return int(rng.choice([1, -1]))
+    
 class CoinFlip:
     """Enter as soon as the last trade closes, long or short at random."""
     overlap = False

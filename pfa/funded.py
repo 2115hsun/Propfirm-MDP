@@ -35,7 +35,7 @@ class FundedRules:
     payouts: int
 
 
-def load_funded_rules(path=ROOT / "Configs" / "lucid_flex_25k.json"):
+def load_funded_rules(path=ROOT / "configs" / "lucid_flex_25k.json"):
     f = json.loads(path.read_text())["funded"]
     return FundedRules(
         max_loss=f["max_loss"],
@@ -201,7 +201,7 @@ class FundedPlan:
                 payouts += chance.sum()
                 dollars += self.rules.split * (chance * self.payout[k]).sum()
                 any_payout += chance.sum() if k == 0 else 0
-                alive[k] = alive[k] * ~asking
+                alive[k] = alive[k] * ~asking 
                 if k + 1 < self.rules.payouts:
                     after = self.find(self.balance - self.payout[k], np.full(n, self.rules.lock_peak), 0)
                     np.add.at(alive[k + 1], after[asking], self.stay[k] * chance[asking])

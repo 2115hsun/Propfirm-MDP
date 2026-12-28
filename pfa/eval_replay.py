@@ -22,7 +22,7 @@ class EvalRules:
     consistency: float         # biggest day allowed, as a share of total profit
 
 
-def load_rules(addon=True, path=ROOT / "Configs" / "lucid_flex_25k.json"):
+def load_rules(addon=True, path=ROOT / "configs" / "lucid_flex_25k.json"):
     """Read the plan's JSON. addon=True uses the paid 50% consistency option."""
     e = json.loads(path.read_text())["eval"]
     return EvalRules(
