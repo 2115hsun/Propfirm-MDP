@@ -1,7 +1,5 @@
 # Trading prop firm accounts as a stochastic control problem
 
-> **Draft, December 27, 2026.** The project is being rebuilt around a simpler entry rule and a new funded account model. The evaluation results below are current. The funded results are provisional until the full replay is rerun. The first version of this README is in [`Superseded/README_first_model.md`](Superseded/README_first_model.md).
-
 A prop firm sells evaluations: pay a small fee, reach a profit target without breaking the rules, and receive a funded account that pays out real money. This project asks two questions:
 
 1. **How should each account be traded?** How much to risk, how far to aim, and when to withdraw, given the rules and the account's position today.
@@ -59,21 +57,13 @@ $$\text{micros} = \left\lfloor \frac{\text{risk}}{0.15 \times \text{20-day range
 
 On December 10, 2026 the 20-day range was 621 points, so \$600 of risk meant 3 micros and a 100-point stop.
 
+Scaling the stop mattered most in fast markets. When the 20-day range was above 300 points, evaluations with the 15% stop passed about 46% of the time, against 39% with a fixed 30-point stop. The exact share matters much less: every width from 12.5% to 17.5% gave a similar pass rate.
+
 ### Does it beat a coin flip?
 
-The comparison uses the same days, times and sizes with a random direction. Each trade risks \$600 to make \$625, after fees and slippage. The coin wins slightly less than half the time because the target is farther than the stop, and a bar that touches both counts as a loss.
+The edge is the extra chance of winning a trade compared with fair odds. Measured on 5,495 trades it is **+2.9 percentage points** (95% range +1.2 to +4.6). That is about three extra wins per 100 trades, small enough that a quarter with no edge is normal.
 
-| Year | Opening candle | Coin flip | Difference |
-|---|---|---|---|
-| 2021 (from July) | 45.5% | 48.4% | −2.9 |
-| 2022 | 52.9% | 49.0% | +3.9 |
-| 2023 | 51.6% | 48.5% | +3.1 |
-| 2024 | 50.8% | 48.9% | +1.9 |
-| 2025 | 52.3% | 47.8% | +4.6 |
-| 2026 | 51.9% | 48.9% | +3.0 |
-| **All** | **51.4%** | **48.6%** | **+2.8** (95% range +1.1 to +4.5) |
-
-The edge is small: about three extra wins per 100 trades. No single year proves it, and quarters with no edge are normal.
+The fairest benchmark keeps everything the same and randomizes only the direction, one flip per day for all five accounts. That comparison is made on evaluations in the next section, because passing is what the trades are for.
 
 ## Stage 1: the evaluation
 
@@ -83,15 +73,22 @@ Because the policy is fixed, the evaluation is a **Markov chain**. Its pass rate
 
 Replayed on real days, June 2021 to December 2026:
 
-| Entry rule | Pass rate | 95% range |
+| Entry rule | Pass rate | Range |
 |---|---|---|
-| **Opening candle** | **41.4%** | 38.4% to 44.4% |
-| Random direction, same days and times | 37.2% | 36.6% to 37.8% |
-| Previous strategy (`dual_kernel_v2`) | 37.1% | 35.3% to 39.0% |
+| **Opening candle** | **41.4%** | 38.4% to 44.4% (95%, resampling months) |
+| Random direction, same days and times | 37.1% | 34.2% to 40.0% (middle 95% of 1,000 runs) |
+| Previous strategy (`dual_kernel_v2`) | 37.1% | 35.3% to 39.0% (95%, resampling months) |
 
-- **The replay agrees with the exact calculation.** Random entries pass 37.2% of the time on real prices, against 37.0% in theory.
-- **It is fast enough.** Over the past five years a passing evaluation took about 3.9 trading days on average, counting skipped days.
-- **It held on other markets.** On 2005 to 2020 data for three US indexes, the rule passed 40.0% (Nasdaq-100), 41.3% (S&P 500) and 40.7% (Russell 2000), against 37.0% to 37.3% for a coin flip. The rule was designed on this period, so this is a consistency check and not a clean test.
+None of the 1,000 random runs passed as often as the opening candle.
+
+| Year started | 2021 (from July) | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|
+| Pass rate | 33.3% | 43.2% | 41.6% | 38.5% | 44.3% | 42.7% |
+| Evaluations | 135 | 331 | 327 | 327 | 318 | 302 |
+
+- **The replay agrees with the exact calculation.** Random entries pass 37.1% of the time on real prices, against 37.0% in theory. Adding the measured edge to the exact calculation gives 41.8%, close to the 41.4% in the replay.
+- **It is fast.** An evaluation that passed took 3.2 trades on average, one per day.
+- **It held on other markets.** On 2005 to 2020 data for three US indexes, the rule passed 40.0% (Nasdaq-100), 41.3% (S&P 500) and 40.7% (Russell 2000), against 37.0% to 37.3% for a coin flip. The rule was designed on this period, so this is a consistency check and not a clean test. The code for this check is not in the repository yet.
 
 ## Stage 2: the funded account
 
@@ -137,7 +134,7 @@ The first part is the best trade and the second is the best withdrawal $w$. A cl
 |---|---|---|---|---|---|
 | Chance of keeping the account, $q$ | 100% | 60% | 30% | 30% | 0% |
 
-These chances are judgments, not published figures. They change the value of an account more than the way it is traded: if every account could reach all five payouts, the average cash would be \$595 instead of \$512.
+These chances are judgments, not published figures. They change the value of an account more than the way it is traded: if every account could reach all five payouts, the average cash would be \$597 instead of \$513.
 
 ### Solving it
 
@@ -148,26 +145,26 @@ The solution uses two methods.
 
 ### Example
 
-A new account where every trade wins, using half the measured edge (provisional):
+A new account where every trade wins, using half the measured edge:
 
 | Day | Balance | Good days | Payouts taken | Value | Best choice |
 |---|---|---|---|---|---|
-| 1 | \$0 | 0 | 0 | \$357 | Risk \$600 to make \$2,000 |
-| 2 | \$2,000 | 1 | 0 | \$1,183 | Risk \$400 to make \$100 |
-| 3 to 5 | \$2,100 to \$2,300 | 2 to 4 | 0 | \$1,275 to \$1,455 | Risk \$400 to make \$100 |
-| 6 | \$2,400 | 5 | 0 | \$1,542 | Withdraw \$1,000 |
-| 7 | \$1,400 | 0 | 1 | \$642 | Start building again |
+| 1 | \$0 | 0 | 0 | \$359 | Risk \$600 to make \$2,000 |
+| 2 | \$2,000 | 1 | 0 | \$1,184 | Risk \$400 to make \$100 |
+| 3 to 5 | \$2,100 to \$2,300 | 2 to 4 | 0 | \$1,276 to \$1,456 | Risk \$400 to make \$100 |
+| 6 | \$2,400 | 5 | 0 | \$1,543 | Withdraw \$1,000 |
+| 7 | \$1,400 | 0 | 1 | \$643 | Start building again |
 
-On day 1 the trade wins 24.2% of the time and leads to a state worth \$1,183. A loss leads to one worth \$127:
+On day 1 the trade wins 24.3% of the time and leads to a state worth \$1,184. A loss leads to one worth \$127:
 
-$$0.242 \times 1{,}183 + 0.758 \times 127 - 25 \approx 357$$
+$$0.243 \times 1{,}184 + 0.757 \times 127 - 25 \approx 359$$
 
-On day 6 the withdrawal pays \$900 and the account always continues after a first payout: $900 + 1.0 \times 642 = 1{,}542$.
+On day 6 the withdrawal pays \$900 and the account always continues after a first payout: $900 + 1.0 \times 643 = 1{,}543$.
 
 The plan has two phases:
 
 - **One large trade first.** The most it can lose is \$600 whatever the target, and one big win fixes the floor at \$100. A series of small wins would drag the floor up behind the balance.
-- **Small, likely trades after that.** The payout is capped, so once the balance is high enough the account needs good days, not more profit. Risking more than the target does not raise the expected cash. It gets there one to two days sooner.
+- **Small, likely trades after that.** The payout is capped, so once the balance is high enough the account needs good days, not more profit. Risking \$400 to make \$100 wins about 80% of the time, so the five days go by faster. That is worth something only because each day has a cost: with no day cost, the solver trades as small as it can and an account lasts about 155 days instead of 6.
 
 ## End result
 
@@ -175,24 +172,54 @@ The solver produces a plan for every state and the value of a new account. Toget
 
 $$\text{profit per evaluation} = \text{pass rate} \times \text{funded payouts} - \text{evaluation price}$$
 
-Provisional results from the solver for one new funded account:
+**What the solver expects** from one new funded account, for three assumptions about the edge:
 
 | Edge assumed | None | Half of measured | All of measured |
 |---|---|---|---|
-| Average cash | \$467 | \$512 | \$564 |
+| Average cash | \$467 | \$513 | \$567 |
 | Chance of at least one payout | 31% | 33% | 35% |
 | Average days | 5.9 | 6.2 | 6.6 |
 
-These are averages, and most accounts are never paid. The final numbers will come from replaying the five accounts on real days, with ranges and with no, half and full edge.
+The plan that is traded uses half of the measured edge, because live results are usually weaker than a backtest.
+
+**What happened on real days.** All five accounts were replayed through evaluations and funded accounts, June 2021 to December 2026. The move to live trading is random, so the numbers are averages of 20 runs.
+
+| | Opening candle | 95% range | Random direction |
+|---|---|---|---|
+| Evaluations bought | 929 | | 1,005 |
+| Funded accounts | 389 | | 370 |
+| Cash per funded account | \$553 | \$462 to \$643 | \$477 |
+| Paid at least once | 33.9% | 28.8% to 39.0% | 30.9% |
+| Profit per evaluation, after its price | \$173 | \$122 to \$229 | \$116 |
+
+The replay came out above the solver's \$513, and \$513 is inside the range. Two in three funded accounts are never paid, so the average rests on the third that are.
+
+Random entries also show a profit. Most of the result comes from the account rules: the loss on an account stops at its fee, while a payout can be many times larger. The entry rule adds about \$56 per evaluation.
+
+<!-- OUT-OF-SAMPLE SECTION GOES HERE once pfa/oos_test.py is written and its numbers match. -->
+
+### If the assumptions are worse
+
+| Change | Pass rate | Cash per funded account | Profit per evaluation |
+|---|---|---|---|
+| As above | 41.4% | \$553 | \$173 |
+| Targets fill only when price trades one tick beyond | 41.0% | \$549 | \$168 |
+| Twice the slippage on stops | 41.2% | \$551 | \$169 |
+| Stop at 12.5% of the range | 41.1% | \$541 | \$163 |
+| Stop at 17.5% of the range | 41.6% | \$498 | \$155 |
+| Every account moved to live after its second payout | 41.4% | \$461 | \$136 |
+| Every account moved to live after its first payout | 41.4% | \$303 | \$69 |
+
+The firm's decision about live trading matters far more than fills or costs.
 
 ## Limitations
 
 - **Selection.** The entry rule was designed on 2005 to 2020 data, but the NQ years were examined many times and the stop width was set after seeing some of those results. Live pass rates are expected to be lower than the replay, around 39% to 41%.
+- **The edge in the plan.** It was measured on the same days as the replay. Using half of it softens this but does not remove it.
 - **Accounts move together.** All five trade in the same direction each day, so they tend to win and lose together.
-- **Fills.** A target counts as filled when the price touches it. Requiring one more tick lowers the five-year pass rate from 41.9% to 41.6%. When one bar touches both the stop and the target, the stop is counted.
-- **Trades end at 15:59.** The solver treats every trade as a win or a loss. On real days about one in ten of the \$2,000 targets reaches neither level by the close.
-- **Firm rules.** Payouts are assumed to be approved, the chances of being moved to live trading are estimates, and the rules can change. The solver does not track the net gain since the last payout. In simulation that rule blocked under 2% of payout requests. The daily loss limit still has to be confirmed.
-
+- **Fills.** A target counts as filled when the price touches it. When one bar touches both the stop and the target, the stop is counted.
+- **Trades end at 15:59.** The solver treats every trade as a win or a loss. On real days about one in nine of the \$2,000 targets reaches neither level by the close.
+- **Firm rules.** Payouts are assumed to be approved, the chances of being moved to live trading are estimates, and the rules can change. Even random entries look profitable under these assumptions, so real accounts are probably worth less than the model says. The solver does not track the net gain since the last payout. In the replay that rule delayed about 4% of payout requests. The daily loss limit still has to be confirmed.
 
 ## Running it
 
@@ -200,10 +227,11 @@ Python 3.10 or later.
 
 ```bash
 pip install -r requirements.txt
-python -m pfa.stack        # replays the coin flip and the previous strategy (needs the price data)
+python -m pfa.stack        # the full cycle against coin flips, past 1 and 5 years
+python -m pfa.stop_study   # pass rate by stop width
 ```
 
-The replay needs `Rules/data/NQ_1m_backadj.parquet`, built from Databento files by `Rules/data/Parquet Converter.ipynb`. The exact pass rate needs no price data:
+Both need `Rules/data/NQ_1m_backadj.parquet`, built from Databento files by `Rules/data/Parquet Converter.ipynb`. The charts are in `Master Analysis/Opening Candle.ipynb`. The exact pass rate needs no price data:
 
 ```python
 from pfa.eval_replay import load_rules
@@ -222,7 +250,9 @@ pfa/                     The current model
   eval_replay.py         evaluation policy, replay and confidence ranges
   mdp.py                 exact evaluation pass rate
   funded.py              funded account MDP
-  stack.py               five accounts through evaluation and funded stages
+  stack.py               five accounts through evaluation and funded stages, coin flip comparison
+  stop_study.py          fixed stops against stops that follow the daily range
+Master Analysis/         notebook with the results and charts
 configs/                 the firm's rules
 figures/                 README figures
 tests/                   tests (to be written)
