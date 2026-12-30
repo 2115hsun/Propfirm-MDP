@@ -1,6 +1,6 @@
 # Optimal control of a prop-firm trading account
 
-A proprietary trading firm lets a trader use an account that closes if its balance falls a fixed amount below its highest point. The floor rises with every new high, so two accounts with the same balance can need different trades. The trader can withdraw only after enough good days.
+Futures evaluation firms, often called "prop firms," give traders who pass a test a funded account, usually simulated, and share the profits. The account closes if its balance falls a fixed amount below its highest point. That floor rises with every new high, so two accounts with the same balance can need different trades. The trader can withdraw only after enough good days.
 
 This project treats the account as a stochastic control problem: **given the rules, how much should each trade risk, how far should it aim, and when should the trader withdraw?**
 
@@ -8,7 +8,7 @@ This project treats the account as a stochastic control problem: **given the rul
 - **Solution.** A Markov decision process with 3,348 states for each of five withdrawal stages, solved by backward induction across the stages and value iteration inside each one.
 - **Checks.** The simulator is compared with an exact probability calculation, and the solver's forecasts with a replay on five and a half years of one-minute futures prices.
 
-The entry rule is deliberately simple and could be replaced by another. The subject is the account.
+The entry rule is deliberately simple and could be replaced by another. The subject is the nature of these accounts.
 
 ## The account
 
@@ -101,9 +101,9 @@ The second phase depends on the cost of a day. Without one, the solver trades as
 
 ## Data and entry rule
 
-The data are 1-minute bars for NQ (Nasdaq-100 E-mini futures) from Databento, from June 28, 2021 to December 18, 2026. Each session uses the contract that traded the most volume in the session before it, so the choice never looks ahead. Prices before each roll are shifted by the gap between the two contracts, which removes the jumps. After dropping half days, 1,366 regular sessions remain. Databento's license does not allow redistribution, so the price data are not in the repository.
+The data are 1-minute bars for NQ (Nasdaq-100 E-mini futures) from Databento, from June 28, 2021 to December 18, 2026. Each session uses the contract that traded the most volume in the session before it, so the choice never looks ahead. Prices before each roll are shifted by the gap between the two contracts, which removes the jumps. After dropping half days, 1,366 regular sessions remain. 
 
-My discretionary entries showed no edge, so a fixed rule replaced them:
+The entry rule is the following:
 
 1. Measure the first 10-minute candle, 9:30 to 9:40 New York time.
 2. If its body is more than 20% of its range, trade in its direction. Otherwise skip the day, about one day in five.
