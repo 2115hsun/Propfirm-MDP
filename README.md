@@ -1,4 +1,4 @@
-# Optimal control of a trading account with a trailing loss limit
+# Optimal control of a prop-firm trading account
 
 A proprietary trading firm lets a trader use an account that closes if its balance falls a fixed amount below its highest point. The floor rises with every new high, so two accounts with the same balance can need different trades. The trader can withdraw only after enough good days.
 
