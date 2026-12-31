@@ -169,7 +169,7 @@ The random column is close to the others. Most of the result comes from the rule
 
 ### Losses inside a trade
 
-The first version of the model scored each trade by its closing result. A trade could touch the loss limit, recover, and still count as a win. Counting those trades as breaches lowered the chance of a first payout from 37% to 34% in that version ([details](Superseded/README_first_model.md)). In the current model a trade never risks more than the room above the floor, and a bar that touches both the stop and the target counts as a stop.
+The first version of the model scored each trade by its closing result. A trade could touch the loss limit, recover, and still count as a win. Counting those trades as breaches lowered the chance of a first payout from 37% to 34% in that version. To reproduce it, run `run_prelock.py` in `Funded/` with the environment variable `USE_MAE` set to 0 and then 1. In the current model a trade never risks more than the room above the floor, and a bar that touches both the stop and the target counts as a stop.
 
 ### Changing the assumptions
 

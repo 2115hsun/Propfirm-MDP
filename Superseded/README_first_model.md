@@ -1,5 +1,5 @@
 # Prop firm funded accounts as a stochastic control problem
-
+> **Superseded.** This describes the first model. The 3.4 and 3.7 point gains below were measured against two weak fixed targets, not the best one, and should not be relied on. See the [current README](../README.md).
 This project asks how to trade a prop firm funded account to maximize the probability of a payout and, as a secondary question, whether the cycle of buying evaluations and collecting payouts has positive expected value. It models the funded account as a Markov decision process with absorbing barriers, solves it by backward induction on real trade data, and checks the results out of sample.
 
 The trading strategy supplies the trade outcomes and could be replaced by another. The contribution is the method: encoding a firm's rules as states and boundaries, finding the best action in every state, measuring how long it takes, and pricing the full cycle.
