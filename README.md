@@ -140,8 +140,6 @@ None of the 1,000 random runs passed as often as the opening candle. Single year
 | Pass rate | 33.3% | 43.2% | 41.6% | 38.5% | 44.3% | 42.7% |
 | Evaluations | 135 | 331 | 327 | 327 | 318 | 302 |
 
-<!-- SOLVER CHECKS: uncomment once these pass in tests/test_core.py.
-
 ### The solver against closed-form answers
 
 With fair odds and no costs, parts of the problem have exact solutions:
@@ -152,7 +150,8 @@ With fair odds and no costs, parts of the problem have exact solutions:
 | Trailing floor: reach the lock in \$50 steps | (20/21)^22 = 34.185% | 34.185% |
 
 In the second test every new high starts a race between one step up and twenty steps down. The step up wins with probability 20/21, and reaching the lock takes 22 of them.
--->
+
+The first check also runs in `tests/test_core.py`. Both are derived and run in `Master Analysis/MDP Theory and Validation.ipynb`.
 
 ### The funded account, replayed
 
@@ -167,8 +166,6 @@ The solver's forecast for a new account, next to a replay of its plan on real da
 A move to live trading is random, so the replay is an average over repeated runs, with about 370 to 390 funded accounts in each.
 
 The random column is close to the others. Most of the result comes from the rules and how the account is managed, and a smaller part from the entry rule.
-
-<!-- OUT-OF-SAMPLE SECTION GOES HERE once pfa/oos_test.py is written and its numbers match. -->
 
 ### Losses inside a trade
 
