@@ -31,12 +31,3 @@ def test_funded_gamblers_ruin(monkeypatch):
     plan = FundedPlan(rules, stay=[0])
     start = int(plan.find(0, 0, 0))
     assert plan.value[0][start] / 1000 == pytest.approx(0.5)
-
-def test_bracket_order_and_same_bar():
-    # TODO: target before stop; both in one bar under each same-bar reading
-    pytest.skip("TODO")
-
-
-def test_two_wins_pass_after_fees():
-    # TODO: two straight target days pass a 50% eval after fees
-    pytest.skip("TODO")

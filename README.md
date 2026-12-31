@@ -29,6 +29,8 @@ Five accounts are traded side by side. Each takes one trade per day, at a differ
 
 ## The funded account as a Markov decision process
 
+I learned the theory by working through a small example by hand, from the Markov property to the Bellman equation and backward induction. Those notes are in [MDP Theory and Validation](Master%20Analysis/MDP%20Theory%20and%20Validation.ipynb).
+
 <p align="center">
   <img src="figures/funded_mdp.svg" width="860" alt="The funded account as a Markov decision process: state, action, outcome, value and end result">
   <br>
@@ -225,7 +227,7 @@ pfa/                     The current model
   stop_study.py          fixed stops against stops that follow the daily range
   data.py                load the bars and split them into sessions
 tests/                   checks against closed-form answers
-Master Analysis/         notebook with the results and charts
+Master Analysis/         results and charts, and my MDP notes with the solver checks
 configs/                 the firm's rules
 figures/                 README figures
 Rules/                   earlier backtest, strategies and the data converter
