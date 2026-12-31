@@ -4,13 +4,38 @@
   "plan": "LucidFlex",
   "size": 25000,
   "checked": "2026-12-23",
-  "price": {"list": 76.00, "with_code": 54.2, "consistency_50_addon": 5},
+  "price": {
+    "checked": "2026-12-29",
+    "covers": 5,
+    "stack_discount": 0,
+    "dll_on_50": 281.96,
+    "dll_on_40": 257.45,
+    "dll_off_50": null,
+    "dll_off_40": null,
+    "list": 76.00,
+    "with_code": 54.2,
+    "consistency_50_addon": 5
+  },
+  "variants": {
+    "DLL on, 50%": {"pay": ["dll_on_50"], "eval": {"consistency": 0.50}},
+    "DLL on, 40%": {"pay": ["dll_on_40"]},
+    "DLL off, 50%": {
+      "pay": ["dll_off_50"],
+      "eval": {"consistency": 0.50, "daily_loss_limit": null},
+      "funded": {"daily_loss_limit": null}
+    },
+    "DLL off, 40%": {
+      "pay": ["dll_off_40"],
+      "eval": {"daily_loss_limit": null},
+      "funded": {"daily_loss_limit": null}
+    }
+  },
   "eval": {
     "profit_target": 1250,
     "max_loss": 1000,
     "trailing": "end_of_day",
-    "lock_when_peak_reaches": 1100,
-    "locked_floor": 100,
+    "lock_when_peak_reaches": 1000,
+    "locked_floor": 0,
     "daily_loss_limit": 600,
     "consistency": 0.40,
     "consistency_with_addon": 0.50,
@@ -31,6 +56,7 @@
     "payout_share_of_profit": 0.5,
     "split": 0.90,
     "payouts_before_live": 5,
+    "payouts_taken": 4,
     "scaling": [
       {"profit_from": 0, "mini": 1, "micro": 10},
       {"profit_from": 1000, "mini": 2, "micro": 20}

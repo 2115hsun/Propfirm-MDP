@@ -28,14 +28,14 @@ def trade_outcomes(balance, peak, best_day, rules, dollars_per_point, fee, slip_
     return [(p, win), (1 - p, loss)]
 
 
-def pass_probability(rules, dollars_per_point=20, fee=4, slip_ticks=1, edge=0.0, tol=1e-12):
-    """Chance that a new eval passes, and the average number of days it trades.
+def eval_stats(rules, dollars_per_point=20, fee=4, slip_ticks=1, edge=0.0, tol=1e-12):
+    """Chance that a new eval passes, average days traded, and the share of trades that win.
 
     A state is (balance, peak, best_day). All the probability starts in one state. Each day
     it splits into wins and losses, and leaves when an account passes or fails.
     """
     alive = {(0.0, 0.0, 0.0): 1.0}
-    passed = days = 0.0
+    passed = days = wins = 0.0
 
     while sum(alive.values()) > tol:
         days += sum(alive.values())          # every open account trades one more day
@@ -44,6 +44,7 @@ def pass_probability(rules, dollars_per_point=20, fee=4, slip_ticks=1, edge=0.0,
         for (balance, peak, best_day), chance in alive.items():
             for p, pnl in trade_outcomes(balance, peak, best_day, rules,
                                          dollars_per_point, fee, slip_ticks, edge):
+                wins += chance * p * (pnl > 0)
                 new_balance = round(balance + pnl, 2)
                 new_best = max(best_day, pnl)
                 if new_balance <= floor_at(peak, rules):
@@ -55,4 +56,10 @@ def pass_probability(rules, dollars_per_point=20, fee=4, slip_ticks=1, edge=0.0,
 
         alive = tomorrow
 
-    return passed, days
+    return dict(pass_rate=passed, days=days, win_rate=wins / days)
+
+
+def pass_probability(rules, **settings):
+    """Chance that a new eval passes, and the average number of days it trades."""
+    stats = eval_stats(rules, **settings)
+    return stats["pass_rate"], stats["days"]

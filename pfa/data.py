@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_FILE = ROOT / "Rules" / "data" / "NQ_1m_backadj.parquet"
+DATA_FILE = ROOT / "Rules" / "data" / "NQ_1m_rebuilt.parquet"
 COLUMNS = ["open", "high", "low", "close", "session"]
 OPEN_MINUTE = 9*60 + 30
 

@@ -56,7 +56,7 @@ def trade_eval(acct, day, minute, direction, rules, width):
     """One day in an eval. Returns the trade and "pass", "fail" or None (still open)."""
     risk, target = next_order(acct.balance, acct.peak, acct.best_day, rules) # Smaller of $600 and the room left, so size drops by itself after a loss
     # Fewer micros when the market moves more, so the risk stays about $600
-    dollars_per_point = float(contract_size(risk, width, most=20))
+    dollars_per_point = float(contract_size(risk, width, most=rules.max_micros))
     fee = float(trade_cost(dollars_per_point)[0])
     trade = place(day, minute, direction, risk, target, dollars_per_point, fee)
     acct.balance += trade["pnl"]

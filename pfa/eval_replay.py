@@ -19,20 +19,37 @@ class EvalRules:
     lock_peak: float           # peak at which the floor stops moving
     locked_floor: float        # where the floor stays after that
     daily_loss_limit: float
-    consistency: float         # biggest day allowed, as a share of total profit
+    consistency: float         # biggest day allowed, as a share of total profit (inf = no rule)
+    max_micros: int = 20
+
+
+def floor_settings(section):
+    """(lock_peak, locked_floor) from an eval or funded section of a plan's JSON."""
+    if section["trailing"] == "static":
+        return 0.0, -section["max_loss"]     # locked from the first day, so it never moves
+    if section["trailing"] == "end_of_day":
+        return section["lock_when_peak_reaches"], section["locked_floor"]
+    raise ValueError(f"unsupported drawdown type: {section['trailing']}")
+
+
+def eval_rules(e):
+    """EvalRules from the eval section of a plan's JSON. null means the plan has no such rule."""
+    lock_peak, locked_floor = floor_settings(e)
+    return EvalRules(
+        target=e["profit_target"],
+        max_loss=e["max_loss"],
+        lock_peak=lock_peak,
+        locked_floor=locked_floor,
+        daily_loss_limit=math.inf if e["daily_loss_limit"] is None else e["daily_loss_limit"],
+        consistency=math.inf if e["consistency"] is None else e["consistency"],
+        max_micros=e["max_contracts"]["micro"],
+    )
 
 
 def load_rules(addon=True, path=ROOT / "configs" / "lucid_flex_25k.json"):
     """Read the plan's JSON. addon=True uses the paid 50% consistency option."""
     e = json.loads(path.read_text())["eval"]
-    return EvalRules(
-        target=e["profit_target"],
-        max_loss=e["max_loss"],
-        lock_peak=e["lock_when_peak_reaches"],
-        locked_floor=e["locked_floor"],
-        daily_loss_limit=e["daily_loss_limit"],
-        consistency=e["consistency_with_addon"] if addon else e["consistency"],
-    )
+    return eval_rules(e | {"consistency": e["consistency_with_addon"]} if addon else e)
 
 
 def floor_at(peak, rules):
