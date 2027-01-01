@@ -120,7 +120,9 @@ One micro contract moves \$2 per point. On December 10, 2026 the 20-day range wa
 
 Scaling the stop mattered most in fast markets. When the 20-day range was above 300 points, evaluations with the 15% stop passed about 46% of the time, against 39% with a fixed 30-point stop. The exact share matters much less: every width from 12.5% to 17.5% gave a similar pass rate.
 
-**Edge.** The edge is the extra chance of winning a trade compared with the fair odds above. Measured on 5,495 trades it is **+2.9 percentage points** (95% range +1.2 to +4.6), or about three extra wins per 100 trades. The solver uses half of it, because live results are usually weaker than a backtest.
+**Edge.** The edge is how much more often a trade wins than the fair odds above imply. Across 5,495 backtested trades it is **+2.9 percentage points** (95% CI: +1.2 to +4.6), or about three extra wins per 100 trades. The solver uses half of this (about +1.45 points), because live results are usually weaker than backtests.
+
+> **Not yet validated:** This edge was measured in-sample. The strategy has not been tested on out-of-sample data, so the edge may shrink or disappear on unseen trades.
 
 ## Does the model hold up?
 
